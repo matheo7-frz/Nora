@@ -45,7 +45,7 @@ function say(text, then) {
   clearTimeout(spokenT); spokenT = setTimeout(function () { if (after) after(); }, 9000 + text.length * 110);
   N.speak(text);
 }
-function question(text, cb) { say(text, function () { waiting = cb; hear(false); }); }
+function question(text, cb) { quick = false; say(text, function () { waiting = cb; hear(false); }); }
 
 // ---------- ce que le téléphone nous envoie ----------
 window.onNative = function (type, d) {
@@ -54,7 +54,7 @@ window.onNative = function (type, d) {
   if (type === 'spoken') { if (d === 'novoice') $('state').textContent = "Il manque une voix française dans les réglages du téléphone."; if (after) after(); return; }
   if (type === 'http') { var r = reqs[d.id]; delete reqs[d.id]; if (r) r(d.code, d.body); return; }
   if (type === 'chunk') { var rq = reqs[d.id]; if (rq && rq.chunk) rq.chunk(d.d); return; }
-  if (type === 'link') { if (d.on) { hello(); if (pcWait) { var pq = pcWait; pcWait = null; if (pq.until > Date.now()) setTimeout(function () { N.linkSend(JSON.stringify({ t: 'cmd', c: 'open', a: pq.a })); }, 8000); } } top_(); if (d.on && sheet() && step === 2) nextStep(); return; }
+  if (type === 'link') { if (d.on) { hello(); if (pcWait) { var pq = pcWait; pcWait = null; if (pq.until > Date.now()) setTimeout(function () { N.linkSend(JSON.stringify({ t: 'cmd', c: pq.c, a: pq.a })); }, 8000); } } top_(); if (d.on && sheet() && step === 2) nextStep(); return; }
   if (type === 'pcmsg') return pcmsg(d);
   if (type === 'mic') { if (sheet()) nextStep(); else idle(); return; }
   if (type === 'front') { front = true; MSG = N.hasMsgs(); top_(); if (!sheet() && !busy) idle(); return; }
@@ -65,7 +65,7 @@ window.onNative = function (type, d) {
   if (type === 'back') { front = false; if (bg()) { return; } clearTimeout(wakeT); if (mode === 'listen' || mode === 'follow') { busy = false; resumeAfter = false; } if (!busy) look('off', ''); return; }
   if (type === 'tracks') return tracks(d);
   if (type === 'player') return player(d.ev);
-  if (type === 'wol') return say(d === '1' ? pcWait && pcWait.until > Date.now() ? "J'allume ton PC, et je lance " + pcWait.a + " dès qu'il est prêt." : pick(["J'allume ton PC.", "C'est parti, ton PC démarre."]) : "Je n'ai pas réussi. Vérifie que le téléphone est sur le wifi de la maison.");
+  if (type === 'wol') return say(d === '1' ? pcWait && pcWait.until > Date.now() ? "J'allume ton PC, et je lance " + pcWait.label + " dès qu'il est prêt." : pick(["J'allume ton PC.", "C'est parti, ton PC démarre."]) : "Je n'ai pas réussi. Vérifie que le téléphone est sur le wifi de la maison.");
   if (type === 'message' || type === 'call') return announce(d, type === 'call');
   if (type === 'replied') return say(d === '1' ? "C'est envoyé." : "Je n'ai pas pu l'envoyer. La notification a disparu.");
 };
@@ -76,7 +76,7 @@ function openEnd(t) { return /(^|\s)(de|du|des|la|le|les|un|une|a|au|que|qu|et|o
 function settle(t) {
   clearTimeout(settleT); var w = mode === 'wake' ? B.wake([t]) : null, md = mode; if (!t || (md === 'wake' && w === null) || (md !== 'wake' && md !== 'listen' && md !== 'follow')) return;
   var open = openEnd(t);
-  settleT = setTimeout(function () { if (mode !== md || t !== partial) return; N.stopListen(); stt({ alts: [t] }); }, w === '' ? 900 : (waiting || open ? 1.6 : 1) * (+get('pause', '1700') || 1700));
+  settleT = setTimeout(function () { if (mode !== md || t !== partial) return; N.stopListen(); stt({ alts: [t] }); }, w === '' ? 900 : quick && waiting ? 700 : (waiting || open ? 1.6 : 1) * (+get('pause', '1700') || 1700));
 }
 function stt(d) {
   if (!d.partial) clearTimeout(settleT);
@@ -101,7 +101,7 @@ function parse(s) { try { return JSON.parse(s); } catch (e) { return null; } }
 // ---------- faire ce qui est demandé ----------
 var JOKES = ["Pourquoi les plongeurs plongent toujours en arrière ? Parce que sinon, ils tombent dans le bateau.", "Que fait une fraise sur un cheval ? Tagada, tagada.", "J'ai une blague sur les magasins, mais elle n'a pas supermarché.", "Quel est le comble pour un électricien ? De ne pas être au courant.", "Que dit un escargot sur le dos d'une tortue ? Hiiii !", "C'est l'histoire d'un pingouin qui respire par les fesses. Un jour il s'assoit, et il meurt."];
 // ce que tu peux interdire depuis le PC
-var CAT = { torch: 'torch', open: 'apps', find: 'apps', site: 'apps', play: 'music', likes: 'music', reply: 'msg', call: 'msg', messages: 'msg', pc: 'pc', pccmd: 'pc', ask: 'ai' };
+var CAT = { torch: 'torch', open: 'apps', find: 'apps', site: 'apps', play: 'music', likes: 'music', reply: 'msg', call: 'msg', messages: 'msg', pc: 'pc', pccmd: 'pc', mode: 'pc', ask: 'ai' };
 function handle(text, again) {
   busy = true; clearTimeout(wakeT); if (!again) $('you').textContent = text; look('think', 'Je réfléchis');
   if (waiting) { var w = waiting; waiting = null; return w(text); }
@@ -124,6 +124,8 @@ function handle(text, again) {
       return play(i.q);
     case 'find': return find(i);
     case 'site': return site(i);
+    case 'mode': return runMode(i.name);
+    case 'modeedit': return editMode(i);
     case 'open': return launch(i.app, i.tel, function () { if (!again && i.app.split(' ').length > 2) return ask(text); miss(i.app); say("Je ne connais pas " + i.app + '. Ajoute ce nom dans Nora sur ton PC.'); });
     case 'pc': { var mac = get('mac'); return mac ? N.wake(mac) : say("Ouvre d'abord Nora une fois sur ton PC, pour que je le connaisse."); }
     case 'pccmd': return pcDo(i.c, i.a);
@@ -148,13 +150,30 @@ function handle(text, again) {
 // les noms que tu as appris à Nora sur le PC : « fixera = Flixora »
 function alias(n) { var r = ''; get('alias').split('\n').forEach(function (l) { var i = l.indexOf('='); if (i > 0 && B.match(n, [l.slice(0, i)], .85)) r = l.slice(i + 1).trim() || r; }); return r; }
 function miss(n) { if (N.linkPc()) N.linkSend(JSON.stringify({ t: 'miss', name: n })); }
+// « Sur PC ou sur mobile ? » quand les deux sont possibles et que tu n'as rien précisé
+var quick = false;
+function where(what, onTel, onPc, tries) {
+  if (get('askWhere', '1') !== '1' || !N.linkPc()) return onTel();
+  question(tries ? 'Dis juste : PC, ou mobile.' : 'Sur PC ou sur mobile ?', function (a) {
+    if (B.clean(a).split(' ').length > 4 && B.understand(a).do !== 'ask') return handle(a);
+    var f = ' ' + B.flat(B.clean(a)) + ' ', pc = /\s(pc|p c|pese|pece|ordi|ordinateur|bureau|fixe)\s/.test(f), tel = /\s(mobile|telephone|tel|portable|gsm|smartphone|phone)\s/.test(f);
+    if (/\s(les deux|partout)\s/.test(f) || (pc && tel)) { next_.unshift(what + ' sur mon PC'); return onTel(); }
+    if (pc) return onPc(); if (tel) return onTel();
+    if (B.no(a)) return say("D'accord, je n'ouvre rien.");
+    tries ? say("Je n'ai pas compris, je n'ouvre rien.") : where(what, onTel, onPc, 1);
+  });
+  quick = true;
+}
 function launch(name, tel, none, strict) {
   var al = alias(name), n = al || name, onPc = /[:\\\/]/.test(al), apps = parse(N.apps()) || [], min = strict && !al ? .75 : .65;
   var hit = onPc ? null : B.match(n, apps.map(function (a) { return a.label; }), min), g = tel ? null : onPc ? n : B.match(n, parse(get('_games')) || [], min);
   if (hit && g && B.flat(g) === B.flat(n) && B.flat(hit) !== B.flat(n)) hit = null;
-  if (hit) return openApp(apps.filter(function (a) { return a.label === hit; })[0]);
+  if (hit) {
+    var go = function () { openApp(apps.filter(function (a) { return a.label === hit; })[0]); };
+    return !tel && (g || siteOf(n)) ? where('ouvre ' + hit, go, function () { pcDo('open', g || n); }) : go();
+  }
   if (g) return pcDo('open', onPc ? name : g);
-  if (!strict && siteOf(n)) return site({ name: n });
+  if (!strict && siteOf(n)) return tel ? site({ name: n }) : where('ouvre ' + n, function () { site({ name: n }); }, function () { pcDo('open', n); });
   // pas trouvé ici : on demande au PC de chercher partout, .exe compris, avant d'abandonner
   if (!tel && N.linkPc()) { pcNone = none; return pcDo('open', name, strict ? 'strict' : 'try'); }
   none();
@@ -167,12 +186,14 @@ function siteOf(n) { var k = B.match(n, Object.keys(SITES), .8); return k ? 'htt
 function site(i) {
   var u = i.url ? 'https://' + i.url : siteOf(i.name) || 'https://www.google.com/search?q=' + encodeURIComponent(i.name), n = i.url || i.name;
   if (i.pc) return pcDo('site', u);
+  if (i.url && !i.tel) return where('va sur ' + i.url, function () { i.tel = true; site(i); }, function () { pcDo('site', u); });
   if (!front && (!N.canBg() || N.locked())) return say("Pour ouvrir un site, déverrouille ton téléphone.");
   say("J'ouvre " + n + '.', function () { N.view(u, ''); idle(); });
 }
 function find(i) {
   var a = FIND[i.app]; if (!a) return ask('cherche ' + i.q);
   if (i.pc) return pcDo('find', a[1] + encodeURIComponent(i.q));
+  if (!i.tel && !/^(nav|maps|google|playstore)$/.test(i.app)) return where('cherche ' + i.q + ' sur ' + a[0], function () { i.tel = true; find(i); }, function () { pcDo('find', a[1] + encodeURIComponent(i.q)); });
   if (!front && (!N.canBg() || N.locked())) return say("Pour ouvrir " + a[0] + ", déverrouille ton téléphone.");
   var film = /netflix|prime|disney|crunchyroll/.test(i.app);
   say(i.app === 'nav' ? "C'est parti pour " + i.q + '.' : 'Je cherche ' + i.q + ' sur ' + a[0] + '.' + (film ? ' Touche-le pour le lancer.' : ''), function () { N.view(a[1] + encodeURIComponent(i.q), a[2]); idle(); });
@@ -203,7 +224,7 @@ function weather(i) {
 }
 
 // ---------- lien avec Nora sur PC ----------
-var SHARED = ['voice', 'always', 'discordName', 'scUser', 'skipSet', 'no', 'contacts', 'alias', 'pause', 'readMsgs', 'readCalls', 'skipApps', 'dnd', 'geminiKey', 'claudeKey', 'ai', 'city', 'taste', 'rate', 'hot', 'quiet', 'mac'], pcT = 0;
+var SHARED = ['voice', 'always', 'discordName', 'scUser', 'skipSet', 'askWhere', 'no', 'contacts', 'alias', 'modes', 'pause', 'readMsgs', 'readCalls', 'skipApps', 'dnd', 'geminiKey', 'claudeKey', 'ai', 'city', 'taste', 'rate', 'hot', 'quiet', 'mac'], pcT = 0;
 // les jeux du PC, pour comprendre « lance Fortnite » tout court
 function norm(x) { return B.flat(x).replace(/[^a-z0-9]/g, ''); }
 var pcWait = null, pcNone = null;
@@ -211,12 +232,30 @@ function pcDo(c, a, how) {
   if (!how) pcNone = null;
   if (!N.linkPaired()) return say("Relie d'abord ton PC. Le bouton est en haut de l'écran.");
   if (!N.linkPc()) {
-    if (c !== 'open' || !get('mac')) return say('Ton PC ne répond pas. Vérifie que Nora est ouverte dessus.');
-    pcWait = { a: a, until: Date.now() + 300000 }; N.wake(get('mac')); return;
+    if ((c !== 'open' && c !== 'scene') || !get('mac')) return say('Ton PC ne répond pas. Vérifie que Nora est ouverte dessus.');
+    pcWait = { c: c, a: a, label: c === 'scene' ? 'le mode ' + parse(a).name : a, until: Date.now() + 300000 }; N.wake(get('mac')); return;
   }
   N.linkSend(JSON.stringify({ t: 'cmd', c: c, a: a || '', how: how || '' })); clearTimeout(pcT); pcT = setTimeout(function () { pcT = 0; say('Ton PC ne répond pas.'); }, 40000);
 }
 function tellModule() { var o = {}; ['readMsgs', 'readCalls', 'dnd', 'rate', 'voice'].forEach(function (k) { if (get(k)) o[k] = get(k); }); o.skipApps = N.get('skipApps') || (get('skipSet') ? '' : 'discord'); N.msgSettings(JSON.stringify(o)); }
+// les modes : « travail = Claude, Discord », un par ligne, à régler sur le PC
+function modes() { return get('modes', 'travail = Claude, Discord').split('\n').map(function (l) { var i = l.indexOf('='); return i < 1 ? null : { name: B.clean(l.slice(0, i)), items: l.slice(i + 1).split(',').map(function (x) { return x.trim(); }).filter(Boolean) }; }).filter(function (m) { return m && m.name; }); }
+function modeNamed(n) { var l = modes(), k = B.match(n, l.map(function (m) { return m.name; }), .7); return l.filter(function (m) { return m.name === k; })[0]; }
+function modeList() { var l = modes().map(function (m) { return m.name; }); return l.length ? ' Tu as : ' + l.join(', ') + '.' : ''; }
+function runMode(n) {
+  var m = modeNamed(n); if (!m) return say("Je n'ai pas de mode " + n + '. Crée-le dans Nora sur ton PC, page Modes.' + modeList());
+  if (!m.items.length) return say('Le mode ' + m.name + ' est vide. Remplis-le dans Nora sur ton PC.');
+  // ce qui commence par un verbe est un ordre normal (« mets Angerfist »), le reste s'ouvre sur le PC
+  var order = /^(mets|met|allume|eteins|ouvre|lance|monte|baisse|joue|coupe|cherche|va sur|lis|dis|verrouille|ferme|stop)\s/, own = m.items.filter(function (x) { return order.test(B.flat(x) + ' '); }), pc = m.items.filter(function (x) { return !order.test(B.flat(x) + ' '); });
+  next_ = own.concat(next_); if (!pc.length) return say('Mode ' + m.name + '.');
+  pcDo('scene', JSON.stringify({ name: m.name, items: pc }));
+}
+function editMode(i) {
+  var m = modeNamed(i.name), l = modes(); if (!m) { if (!i.add) return say("Je n'ai pas de mode " + i.name + '.'); m = { name: i.name, items: [] }; l.push(m); } else m = l.filter(function (x) { return x.name === m.name; })[0];
+  if (i.add) { if (!B.match(i.item, m.items, 1)) m.items.push(i.item); } else { var k = B.match(i.item, m.items, .7); if (!k) return say(i.item + " n'est pas dans le mode " + m.name + '.'); m.items = m.items.filter(function (x) { return x !== k; }); }
+  set('modes', l.map(function (x) { return x.name + ' = ' + x.items.join(', '); }).join('\n')); if (N.linkPc()) hello();
+  say(i.add ? "J'ai ajouté " + i.item + ' au mode ' + m.name + '.' : "J'ai enlevé " + i.item + ' du mode ' + m.name + '.');
+}
 function hello() { N.linkSend(JSON.stringify({ t: 'settings', v: shared(), voices: parse(N.voicesFr()) || [], module: MSG = N.hasMsgs(), bg: N.canBg(), todo: [['Micro', N.micOk()], ['Oreille', EAR()]].filter(function (x) { return !x[1]; }).map(function (x) { return x[0]; }) })); }
 function shared() { var o = {}; SHARED.forEach(function (k) { o[k] = get(k); }); return o; }
 function pcmsg(d) {
@@ -311,7 +350,7 @@ function speaker(then) {
 }
 function ask(text) {
   history_.push({ role: 'user', text: text }); history_ = history_.slice(-11); while (history_[0].role !== 'user') history_.shift();
-  var sys = "Tu es Nora, l'assistante vocale personnelle de Matheo. Tu parles français, tu le tutoies, tu es chaleureuse et directe. Ta réponse est lue à voix haute : une ou deux phrases courtes, mots simples, sans liste, sans emoji, sans markdown. Si tu n'es pas sûre ou si l'info a pu changer récemment, dis-le. Tu peux agir sur le téléphone et le PC. Si l'utilisateur demande une action, même mal dite, réponds UNIQUEMENT par une balise [FAIRE: commande], ou plusieurs balises à la suite s'il y a plusieurs actions, avec ces commandes : cherche TITRE sur Netflix (ou YouTube, Prime Video, Disney plus, Twitch, Kick, TikTok, Spotify, Google, Amazon, Play Store) | cherche TITRE sur Netflix sur mon PC | emmène-moi à LIEU | lis mes messages | lis les messages de NOM | réponds à NOM que TEXTE | envoie un message à NOM que TEXTE | appelle NOM | ouvre APPLI | ouvre APPLI sur mon PC | ouvre le site NOM | ouvre le site NOM sur mon PC | ferme APPLI sur mon PC | allume mon PC | éteins mon PC | mets mon PC en veille | monte le son de mon PC | mets RECHERCHE | mets mes likes | suivante | stop | volume à 50 | mets un minuteur de 10 minutes | rappelle-moi dans 10 minutes de TEXTE | mets un réveil à 7h30 | météo à VILLE | allume la lampe | éteins la lampe | ajoute TEXTE à ma liste | lis ma liste | niveau de batterie. N'invente jamais un nom ou un texte. Si l'action n'est pas dans cette liste, dis simplement que tu ne sais pas encore la faire. Ne prétends jamais avoir fait quelque chose. Si ce n'est pas une action, réponds normalement. On est le " + new Date().toLocaleString('fr-BE', { dateStyle: 'full', timeStyle: 'short' }) + '.';
+  var sys = "Tu es Nora, l'assistante vocale personnelle de Matheo. Tu parles français, tu le tutoies, tu es chaleureuse et directe. Ta réponse est lue à voix haute : une ou deux phrases courtes, mots simples, sans liste, sans emoji, sans markdown. Si tu n'es pas sûre ou si l'info a pu changer récemment, dis-le. Tu peux agir sur le téléphone et le PC. Si l'utilisateur demande une action, même mal dite, réponds UNIQUEMENT par une balise [FAIRE: commande], ou plusieurs balises à la suite s'il y a plusieurs actions, avec ces commandes : cherche TITRE sur Netflix (ou YouTube, Prime Video, Disney plus, Twitch, Kick, TikTok, Spotify, Google, Amazon, Play Store) | cherche TITRE sur Netflix sur mon PC | emmène-moi à LIEU | lis mes messages | lis les messages de NOM | réponds à NOM que TEXTE | envoie un message à NOM que TEXTE | appelle NOM | ouvre APPLI | ouvre APPLI sur mon PC | ouvre le site NOM | ouvre le site NOM sur mon PC | ferme APPLI sur mon PC | allume mon PC | éteins mon PC | mets mon PC en veille | mode NOM (modes qui existent : " + modes().map(function (m) { return m.name; }).join(', ') + ") | monte le son de mon PC | mets RECHERCHE | mets mes likes | suivante | stop | volume à 50 | mets un minuteur de 10 minutes | rappelle-moi dans 10 minutes de TEXTE | mets un réveil à 7h30 | météo à VILLE | allume la lampe | éteins la lampe | ajoute TEXTE à ma liste | lis ma liste | niveau de batterie. N'invente jamais un nom ou un texte. Si l'action n'est pas dans cette liste, dis simplement que tu ne sais pas encore la faire. Ne prétends jamais avoir fait quelque chose. Si ce n'est pas une action, réponds normalement. On est le " + new Date().toLocaleString('fr-BE', { dateStyle: 'full', timeStyle: 'short' }) + '.';
   var sp = speaker(function () { if (musicOn || resumeAfter) idle(); else hear(true); });
   ai(history_, sys, function (r, e) {
     if (r) history_.push({ role: 'model', text: r }); else history_.pop();
