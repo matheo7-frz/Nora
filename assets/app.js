@@ -65,7 +65,7 @@ window.onNative = function (type, d) {
   if (type === 'back') { front = false; if (bg()) { return; } clearTimeout(wakeT); if (mode === 'listen' || mode === 'follow') { busy = false; resumeAfter = false; } if (!busy) look('off', ''); return; }
   if (type === 'tracks') return tracks(d);
   if (type === 'player') return player(d.ev);
-  if (type === 'wol') return say(d === '1' ? pcWait && pcWait.until > Date.now() ? "J'allume ton PC, et je lance " + pcWait.label + " dès qu'il est prêt." : pick(["J'allume ton PC.", "C'est parti, ton PC démarre."]) : "Je n'ai pas réussi. Vérifie que le téléphone est sur le wifi de la maison.");
+  if (type === 'wol') return say(d === '1' ? pcWait && pcWait.until > Date.now() ? "Ton PC n'est pas relié. J'essaie de l'allumer, et je lance " + pcWait.label + " dès que Nora s'ouvre dessus." : pick(["J'allume ton PC.", "C'est parti, ton PC démarre."]) : "Je n'ai pas réussi. Vérifie que le téléphone est sur le wifi de la maison.");
   if (type === 'message' || type === 'call') return announce(d, type === 'call');
   if (type === 'replied') return say(d === '1' ? "C'est envoyé." : "Je n'ai pas pu l'envoyer. La notification a disparu.");
 };
@@ -167,6 +167,7 @@ function where(what, onTel, onPc, tries) {
 function launch(name, tel, none, strict) {
   var al = alias(name), n = al || name, onPc = /[:\\\/]/.test(al), apps = parse(N.apps()) || [], min = strict && !al ? .75 : .65;
   var hit = onPc ? null : B.match(n, apps.map(function (a) { return a.label; }), min), g = tel ? null : onPc ? n : B.match(n, parse(get('_games')) || [], min);
+  if (hit && g && !N.linkPc()) g = null; // PC pas joignable : on ouvre sur le téléphone
   if (hit && g && B.flat(g) === B.flat(n) && B.flat(hit) !== B.flat(n)) hit = null;
   if (hit) {
     var go = function () { openApp(apps.filter(function (a) { return a.label === hit; })[0]); };
@@ -415,7 +416,10 @@ function wizard(n) {
   w.append(a); if (n === 1 && N.ip()) earGo();
 }
 // en haut : rien quand tout va bien, sinon l'étape qui manque
-function top_() { var i = STEPS.findIndex(function (s) { return !s.ok(); }), b = $('todo'); b.hidden = i < 0; if (i < 0 && !N.canBg()) { b.hidden = false; b.textContent = 'Autoriser à ouvrir les applis'; b.onclick = function () { N.askBg(); }; return; } if (i >= 0) { b.textContent = ['Autoriser le micro', "Installer l'oreille", 'Relier le PC'][i]; b.onclick = function () { resumeAfter = false; wizard(i); }; } }
+// toujours visible : le PC est-il joignable ?
+function pcState() { var e = $('pcst'), on = !!N.linkPc(); e.hidden = !N.linkPaired(); e.className = on ? 'on' : ''; e.textContent = on ? 'PC relié' : N.ip() ? 'PC pas relié : ouvre Nora dessus' : 'PC pas relié : mets le wifi'; }
+setInterval(function () { if (front) pcState(); }, 3000);
+function top_() { pcState(); var i = STEPS.findIndex(function (s) { return !s.ok(); }), b = $('todo'); b.hidden = i < 0; if (i < 0 && !N.canBg()) { b.hidden = false; b.textContent = 'Autoriser à ouvrir les applis'; b.onclick = function () { N.askBg(); }; return; } if (i >= 0) { b.textContent = ['Autoriser le micro', "Installer l'oreille", 'Relier le PC'][i]; b.onclick = function () { resumeAfter = false; wizard(i); }; } }
 
 // ---------- la boule ----------
 var cv = $('orb'), cx = cv.getContext('2d'), pts = [], COL = { off: [120, 105, 150], wake: [178, 105, 255], listen: [127, 224, 208], follow: [127, 224, 208], think: [150, 90, 255], speak: [236, 214, 255], music: [255, 96, 230] }, col = [178, 105, 255], amp = 0, still = matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -13,6 +13,7 @@ header b{font:700 22px/1 sans-serif-condensed,sans-serif}
 header b{display:flex;align-items:center;gap:10px}header img{width:44px;height:44px}
 header button{color:var(--amber);padding:0 4px}
 #orb{flex:1;min-height:150px;width:100%;display:block;touch-action:manipulation}
+#pcst{margin:4px 0 0;font-size:14px;color:var(--red)}#pcst.on{color:var(--mint)}
 #talk{min-height:128px;max-height:38%;overflow:auto;text-align:center}
 #state{color:var(--amber);font-size:15px;margin:0 0 6px}
 #you{color:var(--dim);margin:0 0 4px}
@@ -34,6 +35,7 @@ input::placeholder{color:#8f84a0}
 </style></head><body>
 <main id="home">
  <header><b><img src="logo.png" alt="">Nora</b><button id="todo" hidden></button></header>
+ <p id="pcst" hidden></p>
  <button id="upd" class="go" hidden></button>
  <canvas id="orb" role="button" aria-label="Parler à Nora" tabindex="0"></canvas>
  <div id="talk"><p id="state" role="status"></p><p id="you"></p><p id="nora" aria-live="polite"></p></div>
