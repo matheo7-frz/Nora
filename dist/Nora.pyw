@@ -2,7 +2,7 @@
 """Nora pour PC : réglages, lien chiffré avec le téléphone, commandes du PC. Fait par math_0235."""
 import ast, base64, ctypes, glob, hashlib, hmac, json, os, queue, re, secrets, socket, struct, subprocess, sys, threading, time, unicodedata, urllib.parse, urllib.request, webbrowser
 
-CODE, NAME = 8, "2.2"
+CODE, NAME = 9, "2.3"
 UPDATE = "https://raw.githubusercontent.com/matheo7-frz/Nora/main/dist/"
 DISCORD_ID = "1586851358617636917"
 REDIRECT = "discord-%s:/authorize/callback" % DISCORD_ID
@@ -103,7 +103,7 @@ def loop():
             try:
                 l = Link(ip); link = l; ev.put(("state", "on")); my_mac(l)
                 if cfg.get("todo"): push()
-                threading.Thread(target=ping, args=(l,), daemon=True).start(); l.s.settimeout(50)
+                threading.Thread(target=ping, args=(l,), daemon=True).start(); threading.Thread(target=send_games, args=(l,), daemon=True).start(); l.s.settimeout(50)
                 while True:
                     t = l.read()
                     if t != "pong": got(json.loads(t))
@@ -145,18 +145,101 @@ def my_mac(l):
 # ---------- ce que Nora fait sur le PC ----------
 def flat(s): return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFD", s.lower()))
 SITES = {"youtube": "https://www.youtube.com", "twitch": "https://www.twitch.tv", "kick": "https://kick.com", "tiktok": "https://www.tiktok.com", "soundcloud": "https://soundcloud.com", "google": "https://www.google.com", "github": "https://github.com", "gmail": "https://mail.google.com", "netflix": "https://www.netflix.com", "instagram": "https://www.instagram.com"}
+def games():
+    """Tous les jeux et applis du PC : Epic, Steam, menu Démarrer, Bureau, applis Windows."""
+    g = {}
+    def add(n, go):
+        n = re.sub(r"[®™©]", "", n or "").strip()
+        if n and not re.search(r"(?i)uninstall|désinstall|redistribut|readme|website|site web", n): g.setdefault(flat(n), (n, go))
+    pd = os.environ.get("PROGRAMDATA", "")
+    for p in glob.glob(os.path.join(pd, "Epic", "EpicGamesLauncher", "Data", "Manifests", "*.item")):
+        try:
+            j = json.load(open(p, encoding="utf-8"))
+            if j.get("DisplayName") and j.get("AppName"): add(j["DisplayName"], "com.epicgames.launcher://apps/%s?action=launch&silent=true" % urllib.parse.quote(":".join(x for x in (j.get("CatalogNamespace"), j.get("CatalogItemId"), j["AppName"]) if x), safe=""))
+        except Exception: pass
+    for lib in steam_libs():
+        for p in glob.glob(os.path.join(lib, "steamapps", "appmanifest_*.acf")):
+            try:
+                t = open(p, encoding="utf-8", errors="ignore").read(); add(re.search(r'"name"\s+"([^"]+)"', t).group(1), "steam://rungameid/" + re.search(r'"appid"\s+"(\d+)"', t).group(1))
+            except Exception: pass
+    known = [v[0] for v in g.values()]
+    home = os.path.expanduser("~"); desk = [os.path.join(home, "Desktop"), os.path.join(os.environ.get("PUBLIC", ""), "Desktop")] + [os.path.join(o, d) for o in {os.environ.get("OneDrive", ""), os.path.join(home, "OneDrive")} if o for d in ("Bureau", "Desktop")]
+    for base in desk:
+        for p in glob.glob(os.path.join(base, "*.*")):
+            if p.lower().endswith((".lnk", ".url")): add(os.path.splitext(os.path.basename(p))[0], p)
+    for b in (os.environ.get("APPDATA", ""), pd):
+        for p in glob.glob(os.path.join(b, "Microsoft", "Windows", "Start Menu", "Programs", "**", "*.*"), recursive=True) if b else []:
+            if p.lower().endswith((".lnk", ".url")): add(os.path.splitext(os.path.basename(p))[0], p)
+    if WIN:
+        try:
+            o = subprocess.run(["powershell", "-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress"], capture_output=True, timeout=25, creationflags=0x08000000).stdout.decode("utf-8", "ignore")
+            for x in json.loads(o): add(x["Name"], "shell:AppsFolder\\" + x["AppID"])
+        except Exception: pass
+    return g, known
+def steam_libs():
+    if not WIN: root = os.environ.get("STEAM_TEST", "")
+    else:
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as k: root = winreg.QueryValueEx(k, "SteamPath")[0]
+        except OSError: root = ""
+    if not root: return []
+    out = {os.path.normcase(os.path.normpath(root)): root}
+    try:
+        for p in re.findall(r'"path"\s+"([^"]+)"', open(os.path.join(root, "steamapps", "libraryfolders.vdf"), encoding="utf-8", errors="ignore").read()):
+            p = p.replace("\\\\", "\\"); out.setdefault(os.path.normcase(os.path.normpath(p)), p)
+    except OSError: pass
+    return list(out.values())
+found = [None, 0]
+def catalog(fresh=False):
+    if fresh or not found[0] or time.time() - found[1] > 600: found[0], found[1] = games(), time.time()
+    return found[0]
+def best(q, names):
+    if q in names: return q
+    if len(q) < 3: return None
+    c = [n for n in names if n.startswith(q)] or [n for n in names if q in n]
+    if not c:
+        import difflib
+        c = difflib.get_close_matches(q, names, 1, .8)
+    return min(c, key=len) if c else None
 def open_app(name):
-    q = flat(name); best = None
+    q = flat(name)
     if not q: return "Je n'ai pas compris quoi ouvrir."
-    for base in (os.environ.get("APPDATA", ""), os.environ.get("PROGRAMDATA", "")):
-        for p in glob.glob(os.path.join(base, "Microsoft", "Windows", "Start Menu", "Programs", "**", "*.*"), recursive=True) if base else []:
-            if not p.lower().endswith((".lnk", ".url")): continue
-            n = flat(os.path.splitext(os.path.basename(p))[0])
-            if n == q: best = p; break
-            if len(q) > 2 and n.startswith(q) and (not best or len(p) < len(best)): best = p
-    if best: os.startfile(best); return "J'ouvre %s sur ton PC." % name
+    k = best(q, catalog()[0]) or best(q, catalog(True)[0])
+    if k:
+        n, go = catalog()[0][k]
+        try:
+            if go.startswith("shell:"): subprocess.Popen(["explorer.exe", go])
+            else: os.startfile(go)
+            return "Je lance %s sur ton PC." % n
+        except OSError: return "Windows n'a pas voulu lancer %s." % n
     if q in SITES: webbrowser.open(SITES[q]); return "J'ouvre %s sur ton PC." % name
     return "Je ne trouve pas %s sur ton PC." % name
+def close_app(name):
+    """Ferme la fenêtre proprement, comme un clic sur la croix : rien n'est tué de force."""
+    q = flat(name); u = ctypes.windll.user32; hit = []
+    if len(q) < 3: return "Je n'ai pas compris quoi fermer."
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def each(h, _):
+        if u.IsWindowVisible(ctypes.c_void_p(h)):
+            b = ctypes.create_unicode_buffer(300); u.GetWindowTextW(ctypes.c_void_p(h), b, 300)
+            if q in flat(b.value) and b.value != "Nora": hit.append(h)
+        return True
+    u.EnumWindows(each, None)
+    for h in hit: u.PostMessageW(ctypes.c_void_p(h), 0x10, None, None)
+    return "Je ferme %s." % name if hit else "%s n'est pas ouvert sur ton PC." % name
+def key(vk, n=1):
+    for _ in range(n): ctypes.windll.user32.keybd_event(vk, 0, 0, 0); ctypes.windll.user32.keybd_event(vk, 0, 2, 0)
+def act(c, a):
+    if c == "open": return open_app(a)
+    if c == "close": return close_app(a)
+    if c == "vol": key({"+": 0xAF, "-": 0xAE}.get(a, 0xAD), 1 if a == "0" else 5); return "C'est fait."
+    if c == "media": key({"next": 0xB0, "prev": 0xB1}.get(a, 0xB3)); return "C'est fait."
+    return "Je ne sais pas faire ça sur le PC."
+def send_games(l):
+    try: l.send(json.dumps({"t": "games", "l": catalog()[1]}))
+    except Exception: pass
+
 def power(what):
     if what == "lock": ctypes.windll.user32.LockWorkStation()
     elif what == "sleep": ctypes.windll.powrprof.SetSuspendState(0, 0, 0)
@@ -399,7 +482,7 @@ def main():
                 elif k == "restart": subprocess.Popen([sys.executable, os.path.abspath(__file__), "--again"]); keep.close(); os._exit(0)
                 elif k == "cmd":
                     c = d.get("c")
-                    if c == "open": tell({"t": "done", "text": open_app(str(d.get("a", ""))[:60])})
+                    if c in ("open", "close", "vol", "media"): threading.Thread(target=lambda c=c, a=str(d.get("a", ""))[:60]: tell({"t": "done", "text": act(c, a)}), daemon=True).start()
                     elif c == "lock": tell({"t": "done", "text": "Ton PC est verrouillé."}); power("lock")
                     elif c in ("off", "restart", "sleep"): tell({"t": "done", "text": "D'accord, dans dix secondes. Tu peux annuler sur l'écran."}); countdown(c)
         except queue.Empty: pass

@@ -19,7 +19,7 @@ Dis « **Dis Nora** », attends le petit son, puis parle.
 | Quelle heure est-il ? On est quel jour ? | Non |
 | Mets un minuteur de 10 minutes | Non |
 | Allume la lampe, monte le son | Non |
-| Allume mon PC, éteins mon PC, ouvre YouTube sur mon PC | Non, juste le wifi de la maison |
+| Allume mon PC, éteins mon PC, lance Fortnite sur mon PC, ferme Fortnite sur mon PC, monte le son de mon PC | Non, juste le wifi de la maison |
 | Mets Angerfist, suivante, mets mes likes | Oui (SoundCloud) |
 | Quel temps fait-il ? | Oui |
 | Ouvre Facebook, va sur Snap | Non |

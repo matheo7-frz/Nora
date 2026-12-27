@@ -44,6 +44,14 @@
     // reprend le texte d'origine du groupe final de m
     function tail(g) { var i = f.length - m[g].length; return clean(t.slice(i)); }
 
+    var onPc = /\s+(?:sur|depuis|dans|avec|de|du)\s+(?:mon\s+|le\s+|l\s+)?(?:pc|p c|ordi|ordinateur)$/.exec(f);
+    if (onPc) {
+      var fp = f.slice(0, onPc.index), pw = function (c, a) { return { do: 'pccmd', c: c, a: a || '' }; }, pm;
+      if (/(monte|augmente|plus fort)/.test(fp)) return pw('vol', '+'); if (/(baisse|diminue|moins fort)/.test(fp)) return pw('vol', '-'); if (/^(coupe|remets)\s+le\s+son/.test(fp)) return pw('vol', '0');
+      if (/(pause|play|lecture|reprends|arrete la musique|stop)/.test(fp)) return pw('media', 'play'); if (/(suivant|prochain)/.test(fp)) return pw('media', 'next'); if (/precedent/.test(fp)) return pw('media', 'prev');
+      if ((pm = /^(?:ferme|quitte)\s+(?:le\s+jeu\s+|l\s+appli\s+)?(.+)$/.exec(fp))) return pw('close', clean(t.slice(onPc.index - pm[1].length, onPc.index)));
+      if ((pm = /^(?:ouvre|lance|mets|demarre|allume|joue\s+a|va\s+sur)\s+(?:le\s+jeu\s+|l\s+appli\s+)?(.+)$/.exec(fp))) return pw('open', clean(t.slice(onPc.index - pm[1].length, onPc.index)));
+    }
     if (has(/^(stop|arrete|tais toi|silence|chut|pause|mets\s+(la\s+)?(en\s+)?pause|coupe|eteins)(\s+(tout|toi|la|le|en|musique|son|pause|chanson))*$/)) return { do: 'stop' };
     if (has(/^(reprends?|remets?|continue)(\s+(la musique|le son|la chanson|la lecture))?$/)) return { do: 'resume' };
     if (has(/(^|\s)(suivante?|prochaine)$|^(passe|change)(\s+(a la|cette|la|de)\s+(suite|musique|chanson))?$|^next$/)) return { do: 'next' };
@@ -54,7 +62,6 @@
     if (has(/^(baisse|diminue|moins fort|mets\s+moins fort)/)) return { do: 'volume', by: -15 };
 
     if (has(/(allume|demarre|reveille|lance)\s+(mon|le|l|ma|la)\s+(pc|p c|ordi|ordinateur|tour|gaming)(\s|$)/)) return { do: 'pc' };
-    if (has(/^(?:ouvre|lance|mets)\s+(.+?)\s+sur\s+(?:mon|le|l)\s+(?:pc|p c|ordi|ordinateur)$/)) { var pa = f.indexOf(m[1], 4); return { do: 'pccmd', c: 'open', a: clean(t.slice(pa, pa + m[1].length)) }; }
     if (has(/(eteins|arrete|redemarre|verrouille|mets)\s+(?:mon|le|l)\s+(?:pc|p c|ordi|ordinateur)(\s+en veille)?/)) return m[2] ? { do: 'pccmd', c: 'sleep' } : m[1] === 'mets' ? { do: 'ask', text: clean(raw) } : { do: 'pccmd', c: { eteins: 'off', arrete: 'off', redemarre: 'restart', verrouille: 'lock' }[m[1]] };
     if (has(/^(allume|mets|eteins|coupe|arrete)\s+(la\s+|le\s+|ma\s+)?(lampe|torche|lumiere|flash)/)) return { do: 'torch', on: /^(allume|mets)/.test(f) };
 

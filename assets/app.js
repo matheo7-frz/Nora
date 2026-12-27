@@ -47,7 +47,7 @@ window.onNative = function (type, d) {
   if (type === 'spoken') { if (d === 'novoice') $('state').textContent = "Il manque une voix française dans les réglages du téléphone."; if (after) after(); return; }
   if (type === 'http') { var r = reqs[d.id]; delete reqs[d.id]; if (r) r(d.code, d.body); return; }
   if (type === 'chunk') { var rq = reqs[d.id]; if (rq && rq.chunk) rq.chunk(d.d); return; }
-  if (type === 'link') { if (d.on) hello(); top_(); if (d.on && sheet() && step === 2) nextStep(); return; }
+  if (type === 'link') { if (d.on) { hello(); if (pcWait) { var pq = pcWait; pcWait = null; if (pq.until > Date.now()) setTimeout(function () { N.linkSend(JSON.stringify({ t: 'cmd', c: 'open', a: pq.a })); }, 8000); } } top_(); if (d.on && sheet() && step === 2) nextStep(); return; }
   if (type === 'pcmsg') return pcmsg(d);
   if (type === 'mic') { if (sheet()) nextStep(); else idle(); return; }
   if (type === 'front') { front = true; top_(); if (!sheet() && !busy) idle(); return; }
@@ -58,7 +58,7 @@ window.onNative = function (type, d) {
   if (type === 'back') { front = false; if (bg()) { return; } clearTimeout(wakeT); if (mode === 'listen' || mode === 'follow') { busy = false; resumeAfter = false; } if (!busy) look('off', ''); return; }
   if (type === 'tracks') return tracks(d);
   if (type === 'player') return player(d.ev);
-  if (type === 'wol') return say(d === '1' ? pick(["J'allume ton PC.", "C'est parti, ton PC démarre."]) : "Je n'ai pas réussi. Vérifie que le téléphone est sur le wifi de la maison.");
+  if (type === 'wol') return say(d === '1' ? pcWait && pcWait.until > Date.now() ? "J'allume ton PC, et je lance " + pcWait.a + " dès qu'il est prêt." : pick(["J'allume ton PC.", "C'est parti, ton PC démarre."]) : "Je n'ai pas réussi. Vérifie que le téléphone est sur le wifi de la maison.");
   if (type === 'message') { if (get('announce', '0') === '1' && !busy && !musicOn && front && !sheet()) say('Message de ' + d.from + ' sur ' + d.app + '.'); }
 };
 // On n'attend pas que le téléphone décide que tu as fini : dès que la phrase ne bouge plus, on y va.
@@ -108,11 +108,11 @@ function handle(text) {
     case 'volume': { N.stopListen(); return setTimeout(function () { var v = Math.max(0, Math.min(100, i.to != null ? i.to : N.volume(-1) + i.by)); say('Volume à ' + N.volume(v) + ' pour cent.'); }, 150); }
     case 'likes': if (!get('scUser')) return say("Connecte d'abord ton SoundCloud, dans Nora sur ton PC."); want = 'tes likes'; look('think', 'Je cherche tes likes'); return N.scLikes(get('scUser'));
     case 'play':
-      if (i.app) { var ap = parse(N.findApp(i.app)); if (ap) return openApp(ap); }
+      if (i.app) { var ap = parse(N.findApp(i.app)); if (ap) return openApp(ap); if (pcHas(i.app)) return pcDo('open', i.app); }
       return play(i.q);
-    case 'open': { var a = parse(N.findApp(i.app)); return a ? openApp(a) : say("Je ne trouve pas l'appli " + i.app + ' sur ton téléphone.'); }
+    case 'open': { var a = parse(N.findApp(i.app)); if (!a && pcHas(i.app)) return pcDo('open', i.app); return a ? openApp(a) : say("Je ne trouve pas l'appli " + i.app + ' sur ton téléphone.'); }
     case 'pc': { var mac = get('mac'); return mac ? N.wake(mac) : say("Ouvre d'abord Nora une fois sur ton PC, pour que je le connaisse."); }
-    case 'pccmd': if (!N.linkPc()) return say(N.linkPaired() ? 'Ton PC ne répond pas. Vérifie que Nora est ouverte dessus.' : "Relie d'abord ton PC. Le bouton est en haut de l'écran."); N.linkSend(JSON.stringify({ t: 'cmd', c: i.c, a: i.a || '' })); clearTimeout(pcT); pcT = setTimeout(function () { say('Ton PC ne répond pas.'); }, 6000); return;
+    case 'pccmd': return pcDo(i.c, i.a);
     case 'torch': return say(N.torch(i.on) ? (i.on ? "J'allume la lampe." : "J'éteins la lampe.") : "Je n'arrive pas à utiliser la lampe.");
     case 'timer': if (!i.sec) return question('Combien de temps ?', function (t) { var d = B.understand('minuteur ' + t); d.sec ? timer(d.sec, '') : say("Je n'ai pas compris la durée."); }); return timer(i.sec, i.label);
     case 'timeroff': timers.forEach(clearTimeout); timers = []; return say("J'ai annulé tes minuteurs.");
@@ -158,14 +158,27 @@ function weather(i) {
 
 // ---------- lien avec Nora sur PC ----------
 var SHARED = ['voice', 'always', 'announce', 'discordName', 'scUser', 'no', 'contacts', 'geminiKey', 'claudeKey', 'ai', 'city', 'taste', 'rate', 'hot', 'quiet', 'mac'], pcT = 0;
+// les jeux du PC, pour comprendre « lance Fortnite » tout court
+function norm(x) { return B.flat(x).replace(/[^a-z0-9]/g, ''); }
+function pcHas(n) { n = norm(n); return n.length > 2 && (parse(get('_games')) || []).some(function (g) { return norm(g).indexOf(n) === 0; }); }
+var pcWait = null;
+function pcDo(c, a) {
+  if (!N.linkPaired()) return say("Relie d'abord ton PC. Le bouton est en haut de l'écran.");
+  if (!N.linkPc()) {
+    if (c !== 'open' || !get('mac')) return say('Ton PC ne répond pas. Vérifie que Nora est ouverte dessus.');
+    pcWait = { a: a, until: Date.now() + 300000 }; N.wake(get('mac')); return;
+  }
+  N.linkSend(JSON.stringify({ t: 'cmd', c: c, a: a || '' })); clearTimeout(pcT); pcT = setTimeout(function () { pcT = 0; say('Ton PC ne répond pas.'); }, 12000);
+}
 function hello() { N.linkSend(JSON.stringify({ t: 'settings', v: shared(), voices: parse(N.voicesFr()) || [], todo: [['Micro', N.micOk()], ['Oreille', EAR()]].filter(function (x) { return !x[1]; }).map(function (x) { return x[0]; }) })); }
 function shared() { var o = {}; SHARED.forEach(function (k) { o[k] = get(k); }); return o; }
 function pcmsg(d) {
   if (d.t === 'settings' && d.v) { SHARED.forEach(function (k) { if (typeof d.v[k] === 'string' && d.v[k].length < 4000) set(k, d.v[k]); }); N.linkSend('{"t":"saved"}'); if (!busy && !sheet()) idle(); return; }
   if (d.t === 'do') { if (sheet()) return N.linkSend(JSON.stringify({ t: 'said', text: "Termine d'abord l'installation sur le téléphone." })); fromPc = true; return order(String(d.text).slice(0, 500)); }
   if (d.t === 'say') { if (busy || sheet()) return N.speak(String(d.text).slice(0, 200)); return say(String(d.text).slice(0, 200)); }
+  if (d.t === 'games') return set('_games', JSON.stringify((d.l || []).slice(0, 400)));
   if (d.t === 'bye') { N.linkForget(); return setTimeout(function () { top_(); wizard(2); }, 300); }
-  if (d.t === 'done') { clearTimeout(pcT); return say(String(d.text || "C'est fait.").slice(0, 200)); }
+  if (d.t === 'done') { clearTimeout(pcT); pcT = 0; return say(String(d.text || "C'est fait.").slice(0, 200)); }
   if (d.t === 'off' && pcT) { clearTimeout(pcT); pcT = 0; return say('Ton PC ne répond pas.'); }
 }
 
