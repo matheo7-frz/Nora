@@ -34,7 +34,7 @@ Le PC se met à jour tout seul. Sur le téléphone, un bouton « Mettre à jour 
 
 ## Messages et appels
 
-Le module `Nora-Messages.apk` lit les messages à voix haute et dit qui appelle. Il s'installe par câble depuis Nora sur le PC, page **Messages**.
+Le module `Nora-Messages.apk` lit les messages à voix haute et dit qui appelle. Il s'installe par câble ou par wifi depuis Nora sur le PC, page **Messages**.
 
 ## Vie privée
 
