@@ -66,7 +66,8 @@ window.onNative = function (type, d) {
   if (type === 'tracks') return tracks(d);
   if (type === 'player') return player(d.ev);
   if (type === 'ps') return say(d === 'on' ? 'Ta PlayStation est déjà allumée.' : d === 'woke' ? "C'est bon, ta PlayStation s'allume." : d === 'sent' ? "J'ai envoyé le réveil, mais ta PlayStation ne confirme pas." : "Je ne trouve pas ta PlayStation. Elle doit être en mode repos, pas complètement éteinte.");
-  if (type === 'wol') return say(d === '1' ? pcWait && pcWait.until > Date.now() ? "Ton PC n'est pas relié. J'essaie de l'allumer, et je lance " + pcWait.label + " dès que Nora s'ouvre dessus." : pick(["J'allume ton PC.", "C'est parti, ton PC démarre."]) : "Je n'ai pas réussi. Vérifie que le téléphone est sur le wifi de la maison.");
+  if (type === 'wol' && d === '1') pcWatch();
+  if (type === 'wol') return say(d === '1' ? pcWait && pcWait.until > Date.now() ? "Ton PC n'est pas relié. J'essaie de l'allumer, et je lance " + pcWait.label + " dès que Nora s'ouvre dessus." : "J'appelle ton PC. Je te dis dès qu'il est relié." : "Je n'ai pas réussi. Vérifie que le téléphone est sur le wifi de la maison.");
   if (type === 'message' || type === 'call') return announce(d, type === 'call');
   if (type === 'replied') return say(d === '1' ? "C'est envoyé." : "Je n'ai pas pu l'envoyer. La notification a disparu.");
 };
@@ -261,6 +262,15 @@ function editMode(i) {
   if (i.add) { if (!B.match(i.item, m.items, 1)) m.items.push(i.item); } else { var k = B.match(i.item, m.items, .7); if (!k) return say(i.item + " n'est pas dans le mode " + m.name + '.'); m.items = m.items.filter(function (x) { return x !== k; }); }
   set('modes', l.map(function (x) { return x.name + ' = ' + x.items.join(', '); }).join('\n')); if (N.linkPc()) hello();
   say(i.add ? "J'ai ajouté " + i.item + ' au mode ' + m.name + '.' : "J'ai enlevé " + i.item + ' du mode ' + m.name + '.');
+}
+var pcW = 0;
+function pcWatch() {   // le signal part toujours : seule Nora sur le PC prouve qu'il s'est allumé
+  clearInterval(pcW); var end = Date.now() + 120000;
+  pcW = setInterval(function () {
+    var on = !!N.linkPc(); if (!on && Date.now() < end) return; clearInterval(pcW);
+    if (on && pcWait) return;
+    say(on ? "C'est bon, ton PC est allumé." : "Ton PC ne m'a pas répondu. S'il est resté éteint, rallume-le avec son bouton, et la prochaine fois dis : mets mon PC en veille.");
+  }, 2000);
 }
 function psOn(n) {
   var l = parse(get('ps')) || [], p = l.filter(function (x) { return !n || x.ps5 === (n === 5); })[0];

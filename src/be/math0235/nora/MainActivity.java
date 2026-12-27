@@ -456,10 +456,15 @@ public class MainActivity extends Activity {
                 for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces()))
                     if (ni.isUp() && !ni.isLoopback()) for (InterfaceAddress ia : ni.getInterfaceAddresses()) if (ia.getBroadcast() != null) to.add(ia.getBroadcast());
                 DatagramSocket s = new DatagramSocket(); s.setBroadcast(true);
-                for (int n = 0; n < 3; n++) for (InetAddress a : to) for (int port : new int[]{9, 7}) try { s.send(new DatagramPacket(p, 102, a, port)); ok = true; } catch (IOException e) {}
-                s.close();
+                for (int n = 0; n < 12; n++) {   // répété pendant 12 s : une carte réseau en veille rate parfois les premiers
+                    for (InetAddress a : to) for (int port : new int[]{9, 7}) try { s.send(new DatagramPacket(p, 102, a, port)); ok = true; } catch (IOException e) {}
+                    if (n == 0) emit("wol", ok ? "1" : "0");
+                    if (!ok) { s.close(); return; }
+                    Thread.sleep(1000);
+                }
+                s.close(); return;
             } catch (Exception e) {}
-            emit("wol", ok ? "1" : "0");
+            if (!ok) emit("wol", "0");
         }}); }
 
         @JavascriptInterface public void http(final String id, final String method, final String url, final String headers, final String body) { net.execute(new Runnable() { public void run() {
