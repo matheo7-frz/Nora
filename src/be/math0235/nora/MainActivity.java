@@ -46,8 +46,8 @@ public class MainActivity extends Activity {
     final LinkedHashMap<String, JSONObject> msgs = new LinkedHashMap<String, JSONObject>();
     final BroadcastReceiver events = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) {
         String t = i.getStringExtra("t"), key = i.getStringExtra("key"), say = i.getStringExtra("say");
-        if ("gone".equals(t)) { msgs.remove(key); return; }
-        if ("msg".equals(t)) { msgs.remove(key); msgs.put(key, obj("key", key, "app", i.getStringExtra("app"), "from", i.getStringExtra("from"), "text", i.getStringExtra("text"), "time", i.getLongExtra("time", 0), "canReply", i.getBooleanExtra("canReply", false))); while (msgs.size() > 40) msgs.remove(msgs.keySet().iterator().next()); }
+        if ("gone".equals(t)) { JSONObject g = msgs.get(key); if (g != null) try { g.put("canReply", false); } catch (JSONException e) {} return; } // on garde le texte, on ne peut juste plus répondre
+        if ("msg".equals(t)) { JSONObject old = msgs.remove(key); if (old != null && !old.optString("text").equals(i.getStringExtra("text"))) try { old.put("canReply", false); msgs.put(key + "#" + old.optLong("time"), old); } catch (JSONException e) {} msgs.put(key, obj("key", key, "app", i.getStringExtra("app"), "from", i.getStringExtra("from"), "text", i.getStringExtra("text"), "time", i.getLongExtra("time", 0), "canReply", i.getBooleanExtra("canReply", false))); while (msgs.size() > 40) msgs.remove(msgs.keySet().iterator().next()); }
         if (say != null && pageOk && web != null && ttsOk && (front || always())) { emit("call".equals(t) ? "call" : "message", say); setResultCode(1); }
     }};
     void module(Intent i) { sendOrderedBroadcast(i.setAction("be.math0235.nora.CMD").setComponent(new ComponentName(MOD, MOD + ".Cmd")), LINK); }

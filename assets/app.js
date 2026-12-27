@@ -100,8 +100,8 @@ function parse(s) { try { return JSON.parse(s); } catch (e) { return null; } }
 var JOKES = ["Pourquoi les plongeurs plongent toujours en arrière ? Parce que sinon, ils tombent dans le bateau.", "Que fait une fraise sur un cheval ? Tagada, tagada.", "J'ai une blague sur les magasins, mais elle n'a pas supermarché.", "Quel est le comble pour un électricien ? De ne pas être au courant.", "Que dit un escargot sur le dos d'une tortue ? Hiiii !", "C'est l'histoire d'un pingouin qui respire par les fesses. Un jour il s'assoit, et il meurt."];
 // ce que tu peux interdire depuis le PC
 var CAT = { torch: 'torch', open: 'apps', play: 'music', likes: 'music', reply: 'msg', call: 'msg', messages: 'msg', pc: 'pc', pccmd: 'pc', ask: 'ai' };
-function handle(text) {
-  busy = true; clearTimeout(wakeT); $('you').textContent = text; look('think', 'Je réfléchis');
+function handle(text, again) {
+  busy = true; clearTimeout(wakeT); if (!again) $('you').textContent = text; look('think', 'Je réfléchis');
   if (waiting) { var w = waiting; waiting = null; return w(text); }
   var i = B.understand(text), now = new Date(), cat = CAT[i.do];
   if (cat && (',' + get('no') + ',').indexOf(',' + cat + ',') >= 0) return say("Tu m'as interdit ça, dans Nora sur ton PC.");
@@ -134,7 +134,7 @@ function handle(text) {
     case 'listadd': { var l = parse(get('list')) || []; l.push(i.item); set('list', JSON.stringify(l)); return say("J'ajoute " + i.item + ' à ta liste.'); }
     case 'list': { var li = parse(get('list')) || []; return say(li.length ? 'Sur ta liste : ' + li.join(', ') + '.' : 'Ta liste est vide.'); }
     case 'listclear': set('list', '[]'); return say("J'ai vidé ta liste.");
-    case 'messages': return readMsgs(i.app);
+    case 'messages': return readMsgs(i.app, i.who);
     case 'reply': return MSG ? reply(i) : sms(i.to);
     case 'call': { var ct = person('à ' + i.to); return !ct.msg ? say(noOne(ct.named)) : !front && (!N.canBg() || N.locked()) ? say("Pour appeler, déverrouille ton téléphone et ouvre Nora.") : say("J'ouvre l'appel vers " + ct.msg.from + '.', function () { N.dial(ct.msg.key); idle(); }); }
     default: return ask(i.text);
@@ -229,12 +229,17 @@ function player(ev) {
 
 // ---------- messages ----------
 function msgs(app) { return (parse(N.messages()) || []).filter(function (m) { return !app || B.flat(m.app + (/messag/i.test(m.app) ? ' sms' : '')).indexOf(app) >= 0; }).sort(function (a, b) { return b.time - a.time; }); }
-function readMsgs(app) {
+function readMsgs(app, who) {
   if (!MSG) return say("Installe d'abord le module Messages, depuis Nora sur ton PC.");
-  if (!N.notifOk()) return say("Il faut d'abord me donner l'accès aux messages, dans les réglages.");
-  var l = msgs(app); if (!l.length) return say("Tu n'as pas de nouveau message.");
-  var s = l.slice(0, 5).map(function (m) { return m.from + ', sur ' + m.app + ' : ' + m.text.slice(0, 300); }).join('. ');
-  say((l.length > 1 ? 'Tu as ' + l.length + ' messages. ' : '') + s);
+  var l = msgs(app), all = msgs('');
+  if (who) {
+    var names = all.map(function (m) { return m.from; }), hit = B.match(who, names, .7) || B.match(who, names.map(function (n) { return n.split(' ')[0]; }), .7);
+    l = hit ? (l.length ? l : all).filter(function (m) { return m.from === hit || m.from.split(' ')[0] === hit; }) : [];
+    if (!l.length) return say('Je ne vois pas de message récent de ' + who + (all.length ? '. J\'en ai de ' + names.filter(function (n, i) { return names.indexOf(n) === i; }).slice(0, 4).join(', ') + '.' : '. Je vois seulement ceux qui arrivent quand je suis ouverte.'));
+    return say(l[0].from + ' a écrit, sur ' + l[0].app + ' : ' + l.slice(0, 4).reverse().map(function (m) { return m.text.slice(0, 300); }).join('. Puis : ') + '.');
+  }
+  if (!l.length) return say("Je n'ai pas de message récent.");
+  say((l.length > 1 ? 'Tu as ' + l.length + ' messages. ' : '') + l.slice(0, 5).map(function (m) { return m.from + ', sur ' + m.app + ' : ' + m.text.slice(0, 300); }).join('. '));
 }
 function people() { return get('contacts').split('\n').map(function (l) { var p = l.split('='); return { from: B.clean(p[0]), key: (p[1] || '').replace(/[^\d+]/g, ''), app: 'SMS', time: 0 }; }).filter(function (c) { return c.from && c.key.length > 2; }); }
 function person(to) { return B.target(to, people()); }
@@ -282,12 +287,13 @@ function speaker(then) {
 }
 function ask(text) {
   history_.push({ role: 'user', text: text }); history_ = history_.slice(-11); while (history_[0].role !== 'user') history_.shift();
-  var sys = "Tu es Nora, l'assistante vocale personnelle de Matheo. Tu parles français, tu le tutoies, tu es chaleureuse et directe. Ta réponse est lue à voix haute : une ou deux phrases courtes, mots simples, sans liste, sans emoji, sans markdown. Si tu n'es pas sûre ou si l'info a pu changer récemment, dis-le. Tu ne peux pas agir toi-même : ne prétends jamais avoir fait une action. Seule exception : si on te demande d'écouter de la musique, réponds uniquement [MUSIQUE: recherche]. On est le " + new Date().toLocaleString('fr-BE', { dateStyle: 'full', timeStyle: 'short' }) + '.';
+  var sys = "Tu es Nora, l'assistante vocale personnelle de Matheo. Tu parles français, tu le tutoies, tu es chaleureuse et directe. Ta réponse est lue à voix haute : une ou deux phrases courtes, mots simples, sans liste, sans emoji, sans markdown. Si tu n'es pas sûre ou si l'info a pu changer récemment, dis-le. Tu peux agir sur le téléphone et le PC. Si l'utilisateur demande une action, même mal dite, réponds UNIQUEMENT par une balise [FAIRE: commande], avec une de ces commandes : lis mes messages | lis les messages de NOM | réponds à NOM que TEXTE | envoie un message à NOM que TEXTE | appelle NOM | ouvre APPLI | ouvre APPLI sur mon PC | ferme APPLI sur mon PC | allume mon PC | éteins mon PC | mets mon PC en veille | monte le son de mon PC | mets RECHERCHE | mets mes likes | suivante | stop | volume à 50 | mets un minuteur de 10 minutes | rappelle-moi dans 10 minutes de TEXTE | mets un réveil à 7h30 | météo à VILLE | allume la lampe | éteins la lampe | ajoute TEXTE à ma liste | lis ma liste | niveau de batterie. N'invente jamais un nom ou un texte. Si l'action n'est pas dans cette liste, dis simplement que tu ne sais pas encore la faire. Ne prétends jamais avoir fait quelque chose. Si ce n'est pas une action, réponds normalement. On est le " + new Date().toLocaleString('fr-BE', { dateStyle: 'full', timeStyle: 'short' }) + '.';
   var sp = speaker(function () { if (musicOn || resumeAfter) idle(); else hear(true); });
   ai(history_, sys, function (r, e) {
     if (r) history_.push({ role: 'model', text: r }); else history_.pop();
     if (sp.dead()) return; if (!r) return say(e);
-    var m = /\[MUSIQUE:\s*([^\]]+)\]/i.exec(r); if (m) return play(m[1].trim());
+    var m = /\[FAIRE\s*:\s*([^\]]+)\]/i.exec(r);
+    if (m) { var cmd = m[1].trim(), it = B.understand(cmd); history_.pop(); if (it.do === 'ask') { history_.pop(); return say("Je n'ai pas bien compris. Tu peux le dire autrement ?"); } history_.push({ role: 'model', text: "D'accord." }); return handle(cmd, true); }
     sp.end();
   }, sp.push);
 }

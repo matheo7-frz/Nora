@@ -80,7 +80,12 @@
     if (has(/^(?:reponds|dis|ecris|envoie)(?:\s+(?:un message|lui))?\s+(?:a ma place|toi meme|toute seule)(?:\s+(?:a|au|sur)\s+(.+))?$/)) return { do: 'reply', to: m[1] ? tail(1) : '', auto: true };
     if (has(/^(?:reponds|ecris|envoie|envoyer|ecrire)(?:\s+(?:un\s+)?(?:message|sms|texto))?(?:\s+(.+))?$/)) return { do: 'reply', to: m[1] ? tail(1) : '' };
     if (has(/^dis\s+(a\s+.+?\s+(?:que|qu)\s+.+)$/)) return { do: 'reply', to: tail(1) };
-    if (has(/(^lis|messages?\s*\?*$|notifications?$)/) && /message|notif|discord|tiktok|sms|whatsapp|snap/.test(f)) { m = /(discord|tiktok|sms|whatsapp|snap|insta)/.exec(f); return { do: 'messages', app: m ? m[1] : '' }; }
+    if (/(message|sms|texto|notif|(^|\s)snaps?(\s|$))/.test(f) && !/^(envoie|ecris|reponds|ouvre|lance|mets|allume|va|vas|dis\s+a)\s/.test(f) && (/^(lis|relis|regarde|montre|verifie|check|dis|est ce|j ai|il y a|qui|quel|c est quoi|y a)/.test(f) || /(a dit quoi|dit quoi|ecrit quoi|envoye quoi|veut quoi|m a (envoye|ecrit|dit)|qu est ce qu|messages?\s*\?*$|notifications?$|sms$)/.test(f))) {
+      var ma = /(discord|tiktok|sms|texto|whatsapp|snap|insta|messenger)/.exec(f), who = '', mw;
+      mw = /(?:messages?|sms|textos?|snaps?|notifs?|notifications?)\s+(?:de|d|a)\s+(?!discord|tiktok|sms|whatsapp|snap|insta|messenger|la\s|le\s)([a-z0-9_]+)/.exec(f) || /(?:^|\s)([a-z0-9_]{3,})\s+(?:il\s+|elle\s+)?(?:m a|a)\s+(?:envoye|ecrit|dit)/.exec(f) || /(?:qu est ce qu|ce qu)\s*(?:a|e)?\s*(?:dit|ecrit|envoye)\s+([a-z0-9_]{3,})/.exec(f);
+      if (mw && !/^(qui|que|quoi|quel|elle|message|messages|sms|discord|tiktok|whatsapp|snap|snapchat|insta|messenger|ils|qu)$/.test(mw[1])) who = clean(t.slice(f.indexOf(mw[1], mw.index), f.indexOf(mw[1], mw.index) + mw[1].length));
+      return { do: 'messages', app: ma ? ma[1].replace('texto', 'sms') : '', who: who };
+    }
 
     if (/quelle heure|l heure qu il est|^(dis\s+)?(moi\s+)?l heure$|donne\s+(moi\s+)?l heure/.test(f) && !/ a (new|tokyo|londres|los)/.test(f)) return { do: 'time' };
     if (/quel(le)? (jour|date)|on est (le combien|quel)|la date/.test(f) && f.length < 45) return { do: 'date' };
