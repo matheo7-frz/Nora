@@ -1,6 +1,6 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Nora</title>
 <style>
-:root{--bg:#000;--ink:#f3ece0;--dim:#a2998b;--line:#2c2822;--amber:#ffb454;--mint:#7fe0d0;--red:#ff8a75}
+:root{--bg:#000;--ink:#f2ecfa;--dim:#a398b3;--line:#2a2336;--amber:#c58bff;--mint:#7fe0d0;--red:#ff8a75}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.45 sans-serif;overflow:hidden}
 button,input,select{font:inherit;color:inherit}
@@ -10,6 +10,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 body.music #home{padding-bottom:144px}
 header{display:flex;justify-content:space-between;align-items:center}
 header b{font:700 22px/1 sans-serif-condensed,sans-serif}
+header b{display:flex;align-items:center;gap:10px}header img{width:44px;height:44px}
 header button{color:var(--amber);padding:0 4px}
 #orb{flex:1;min-height:150px;width:100%;display:block;touch-action:manipulation}
 #talk{min-height:128px;max-height:38%;overflow:auto;text-align:center}
@@ -17,9 +18,9 @@ header button{color:var(--amber);padding:0 4px}
 #you{color:var(--dim);margin:0 0 4px}
 #nora{font-size:20px;line-height:1.35;margin:0;text-wrap:balance}
 #ask{display:flex;gap:8px;margin-top:10px}
-input,select{background:#14120f;border:1px solid var(--line);border-radius:12px;height:50px;padding:0 14px;width:100%;min-width:0}
-input::placeholder{color:#8d8477}
-.go{background:var(--amber);color:#1b1206;font-weight:700;border-radius:12px;padding:0 18px;flex:none}
+input,select{background:#14101b;border:1px solid var(--line);border-radius:12px;height:50px;padding:0 14px;width:100%;min-width:0}
+input::placeholder{color:#8f84a0}
+.go{background:var(--amber);color:#160a24;font-weight:700;border-radius:12px;padding:0 18px;flex:none}
 .sheet{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;padding:20px 22px;overflow:auto;z-index:2}
 .sheet.on{display:flex}
 #wiz .step{color:var(--dim);margin:0}
@@ -32,7 +33,7 @@ input::placeholder{color:#8d8477}
 #wiz .later{color:var(--dim)}
 </style></head><body>
 <main id="home">
- <header><b>Nora</b><button id="todo" hidden></button></header>
+ <header><b><img src="logo.png" alt="">Nora</b><button id="todo" hidden></button></header>
  <button id="upd" class="go" hidden></button>
  <canvas id="orb" role="button" aria-label="Parler à Nora" tabindex="0"></canvas>
  <div id="talk"><p id="state" role="status"></p><p id="you"></p><p id="nora" aria-live="polite"></p></div>

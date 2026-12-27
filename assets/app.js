@@ -324,7 +324,7 @@ function wizard(n) {
 function top_() { var i = STEPS.findIndex(function (s) { return !s.ok(); }), b = $('todo'); b.hidden = i < 0; if (i >= 0) { b.textContent = ['Autoriser le micro', "Installer l'oreille", 'Relier le PC'][i]; b.onclick = function () { resumeAfter = false; wizard(i); }; } }
 
 // ---------- la boule ----------
-var cv = $('orb'), cx = cv.getContext('2d'), pts = [], COL = { off: [150, 128, 100], wake: [255, 180, 84], listen: [127, 224, 208], follow: [127, 224, 208], think: [255, 180, 84], speak: [255, 226, 176], music: [255, 138, 117] }, col = [255, 180, 84], amp = 0, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+var cv = $('orb'), cx = cv.getContext('2d'), pts = [], COL = { off: [120, 105, 150], wake: [178, 105, 255], listen: [127, 224, 208], follow: [127, 224, 208], think: [150, 90, 255], speak: [236, 214, 255], music: [255, 96, 230] }, col = [178, 105, 255], amp = 0, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 for (var q = 0; q < 760; q++) { var yy = 1 - 2 * (q + .5) / 760, rr = Math.sqrt(1 - yy * yy), an = q * 2.399963; pts.push([Math.cos(an) * rr, yy, Math.sin(an) * rr]); }
 function size() { var d = Math.min(2, devicePixelRatio || 1), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientHeight * d); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } }
 function draw(ms) {
@@ -334,7 +334,7 @@ function draw(ms) {
   if (still) goal = Math.min(goal, .3); amp += (goal - amp) * .2;
   cx.clearRect(0, 0, W, H); var X = W / 2, Y = H / 2, rgb = col.map(Math.round).join(',');
   var g = cx.createRadialGradient(X, Y, R * .7, X, Y, R * 1.36); g.addColorStop(0, 'rgba(' + rgb + ',' + (.1 + amp * .3) + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)'); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
-  g = cx.createRadialGradient(X - R * .35, Y - R * .45, R * .1, X, Y, R * 1.05); g.addColorStop(0, '#3a332b'); g.addColorStop(.55, '#1a1713'); g.addColorStop(1, '#0a0907'); cx.fillStyle = g; cx.beginPath(); cx.arc(X, Y, R, 0, 7); cx.fill();
+  g = cx.createRadialGradient(X - R * .35, Y - R * .45, R * .1, X, Y, R * 1.05); g.addColorStop(0, '#352c45'); g.addColorStop(.55, '#171220'); g.addColorStop(1, '#08060c'); cx.fillStyle = g; cx.beginPath(); cx.arc(X, Y, R, 0, 7); cx.fill();
   var a = still ? 0 : t * (mode === 'think' ? 1.1 : .16), ca = Math.cos(a), sa = Math.sin(a); cx.fillStyle = 'rgb(' + rgb + ')';
   for (i = 0; i < pts.length; i++) {
     var p = pts[i], x = p[0] * ca + p[2] * sa, z = p[2] * ca - p[0] * sa; if (z < .04) continue;

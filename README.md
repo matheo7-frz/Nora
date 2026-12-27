@@ -1,3 +1,5 @@
+<img src="logo.png" width="160" alt="Logo de Nora">
+
 # Nora
 
 Mon assistante vocale en français, sur téléphone Android et sur PC Windows. Fait par math_0235.
