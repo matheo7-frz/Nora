@@ -65,6 +65,7 @@ window.onNative = function (type, d) {
   if (type === 'back') { front = false; if (bg()) { return; } clearTimeout(wakeT); if (mode === 'listen' || mode === 'follow') { busy = false; resumeAfter = false; } if (!busy) look('off', ''); return; }
   if (type === 'tracks') return tracks(d);
   if (type === 'player') return player(d.ev);
+  if (type === 'ps') return say(d === 'on' ? 'Ta PlayStation est déjà allumée.' : d === 'woke' ? "C'est bon, ta PlayStation s'allume." : d === 'sent' ? "J'ai envoyé le réveil, mais ta PlayStation ne confirme pas." : "Je ne trouve pas ta PlayStation. Elle doit être en mode repos, pas complètement éteinte.");
   if (type === 'wol') return say(d === '1' ? pcWait && pcWait.until > Date.now() ? "Ton PC n'est pas relié. J'essaie de l'allumer, et je lance " + pcWait.label + " dès que Nora s'ouvre dessus." : pick(["J'allume ton PC.", "C'est parti, ton PC démarre."]) : "Je n'ai pas réussi. Vérifie que le téléphone est sur le wifi de la maison.");
   if (type === 'message' || type === 'call') return announce(d, type === 'call');
   if (type === 'replied') return say(d === '1' ? "C'est envoyé." : "Je n'ai pas pu l'envoyer. La notification a disparu.");
@@ -101,7 +102,7 @@ function parse(s) { try { return JSON.parse(s); } catch (e) { return null; } }
 // ---------- faire ce qui est demandé ----------
 var JOKES = ["Pourquoi les plongeurs plongent toujours en arrière ? Parce que sinon, ils tombent dans le bateau.", "Que fait une fraise sur un cheval ? Tagada, tagada.", "J'ai une blague sur les magasins, mais elle n'a pas supermarché.", "Quel est le comble pour un électricien ? De ne pas être au courant.", "Que dit un escargot sur le dos d'une tortue ? Hiiii !", "C'est l'histoire d'un pingouin qui respire par les fesses. Un jour il s'assoit, et il meurt."];
 // ce que tu peux interdire depuis le PC
-var CAT = { torch: 'torch', open: 'apps', find: 'apps', site: 'apps', play: 'music', likes: 'music', reply: 'msg', call: 'msg', messages: 'msg', pc: 'pc', pccmd: 'pc', mode: 'pc', ask: 'ai' };
+var CAT = { torch: 'torch', open: 'apps', find: 'apps', site: 'apps', play: 'music', likes: 'music', reply: 'msg', call: 'msg', messages: 'msg', pc: 'pc', pccmd: 'pc', ps: 'pc', mode: 'pc', ask: 'ai' };
 function handle(text, again) {
   busy = true; clearTimeout(wakeT); if (!again) $('you').textContent = text; look('think', 'Je réfléchis');
   if (waiting) { var w = waiting; waiting = null; return w(text); }
@@ -129,6 +130,8 @@ function handle(text, again) {
     case 'open': return launch(i.app, i.tel, function () { if (!again && i.app.split(' ').length > 2) return ask(text); miss(i.app); say("Je ne connais pas " + i.app + '. Ajoute ce nom dans Nora sur ton PC.'); });
     case 'pc': { var mac = get('mac'); if (!N.linkPc() && !N.ip()) return say(NOWIFI); if (N.linkPc()) return say('Ton PC est déjà allumé.'); return mac ? N.wake(mac) : say("Ouvre d'abord Nora une fois sur ton PC, pour que je le connaisse."); }
     case 'pccmd': return pcDo(i.c, i.a);
+    case 'ps': return psOn(i.n);
+    case 'psoff': return say("Je sais allumer ta PlayStation, mais pas encore l'éteindre.");
     case 'torch': return say(N.torch(i.on) ? (i.on ? "J'allume la lampe." : "J'éteins la lampe.") : "Je n'arrive pas à utiliser la lampe.");
     case 'timer': if (!i.sec) return question('Combien de temps ?', function (t) { var d = B.understand('minuteur ' + t); d.sec ? timer(d.sec, '') : say("Je n'ai pas compris la durée."); }); return timer(i.sec, i.label);
     case 'timeroff': timers.forEach(clearTimeout); timers = []; return say("J'ai annulé tes minuteurs.");
@@ -225,7 +228,7 @@ function weather(i) {
 }
 
 // ---------- lien avec Nora sur PC ----------
-var SHARED = ['voice', 'always', 'discordName', 'scUser', 'skipSet', 'askWhere', 'no', 'contacts', 'alias', 'modes', 'pause', 'readMsgs', 'readCalls', 'skipApps', 'dnd', 'geminiKey', 'claudeKey', 'ai', 'city', 'taste', 'rate', 'hot', 'quiet', 'mac'], pcT = 0;
+var SHARED = ['voice', 'always', 'discordName', 'scUser', 'skipSet', 'ps', 'askWhere', 'no', 'contacts', 'alias', 'modes', 'pause', 'readMsgs', 'readCalls', 'skipApps', 'dnd', 'geminiKey', 'claudeKey', 'ai', 'city', 'taste', 'rate', 'hot', 'quiet', 'mac'], pcT = 0;
 // les jeux du PC, pour comprendre « lance Fortnite » tout court
 function norm(x) { return B.flat(x).replace(/[^a-z0-9]/g, ''); }
 var NOWIFI = "Ton téléphone n'est pas sur le wifi. Remets le wifi de la maison, sinon je ne peux pas parler à ton PC.";
@@ -258,6 +261,12 @@ function editMode(i) {
   if (i.add) { if (!B.match(i.item, m.items, 1)) m.items.push(i.item); } else { var k = B.match(i.item, m.items, .7); if (!k) return say(i.item + " n'est pas dans le mode " + m.name + '.'); m.items = m.items.filter(function (x) { return x !== k; }); }
   set('modes', l.map(function (x) { return x.name + ' = ' + x.items.join(', '); }).join('\n')); if (N.linkPc()) hello();
   say(i.add ? "J'ai ajouté " + i.item + ' au mode ' + m.name + '.' : "J'ai enlevé " + i.item + ' du mode ' + m.name + '.');
+}
+function psOn(n) {
+  var l = parse(get('ps')) || [], p = l.filter(function (x) { return !n || x.ps5 === (n === 5); })[0];
+  if (!p) return say(l.length ? "Je n'ai pas la clé de cette console." : "Connecte d'abord ta PlayStation, dans Nora sur ton PC, page Allumer.");
+  if (!N.ip()) return say("Ton téléphone n'est pas sur le wifi. Remets le wifi de la maison pour allumer ta PlayStation.");
+  look('think', "J'allume ta PlayStation"); $('nora').textContent = "J'allume ta PlayStation…"; N.psWake(!!p.ps5, p.key, p.ip || '');
 }
 function hello() { N.linkSend(JSON.stringify({ t: 'settings', v: shared(), voices: parse(N.voicesFr()) || [], module: MSG = N.hasMsgs(), bg: N.canBg(), todo: [['Micro', N.micOk()], ['Oreille', EAR()]].filter(function (x) { return !x[1]; }).map(function (x) { return x[0]; }) })); }
 function shared() { var o = {}; SHARED.forEach(function (k) { o[k] = get(k); }); return o; }
@@ -353,7 +362,7 @@ function speaker(then) {
 }
 function ask(text) {
   history_.push({ role: 'user', text: text }); history_ = history_.slice(-11); while (history_[0].role !== 'user') history_.shift();
-  var sys = "Tu es Nora, l'assistante vocale personnelle de Matheo. Tu parles français, tu le tutoies, tu es chaleureuse et directe. Ta réponse est lue à voix haute : une ou deux phrases courtes, mots simples, sans liste, sans emoji, sans markdown. Si tu n'es pas sûre ou si l'info a pu changer récemment, dis-le. Tu peux agir sur le téléphone et le PC. Si l'utilisateur demande une action, même mal dite, réponds UNIQUEMENT par une balise [FAIRE: commande], ou plusieurs balises à la suite s'il y a plusieurs actions, avec ces commandes : cherche TITRE sur Netflix (ou YouTube, Prime Video, Disney plus, Twitch, Kick, TikTok, Spotify, Google, Amazon, Play Store) | cherche TITRE sur Netflix sur mon PC | emmène-moi à LIEU | lis mes messages | lis les messages de NOM | réponds à NOM que TEXTE | envoie un message à NOM que TEXTE | appelle NOM | ouvre APPLI | ouvre APPLI sur mon PC | ouvre le site NOM | ouvre le site NOM sur mon PC | ferme APPLI sur mon PC | allume mon PC | éteins mon PC | mets mon PC en veille | mode NOM (modes qui existent : " + modes().map(function (m) { return m.name; }).join(', ') + ") | monte le son de mon PC | mets RECHERCHE | mets mes likes | suivante | stop | volume à 50 | mets un minuteur de 10 minutes | rappelle-moi dans 10 minutes de TEXTE | mets un réveil à 7h30 | météo à VILLE | allume la lampe | éteins la lampe | ajoute TEXTE à ma liste | lis ma liste | niveau de batterie. N'invente jamais un nom ou un texte. Si l'action n'est pas dans cette liste, dis simplement que tu ne sais pas encore la faire. Ne prétends jamais avoir fait quelque chose. Si ce n'est pas une action, réponds normalement. On est le " + new Date().toLocaleString('fr-BE', { dateStyle: 'full', timeStyle: 'short' }) + '.';
+  var sys = "Tu es Nora, l'assistante vocale personnelle de Matheo. Tu parles français, tu le tutoies, tu es chaleureuse et directe. Ta réponse est lue à voix haute : une ou deux phrases courtes, mots simples, sans liste, sans emoji, sans markdown. Si tu n'es pas sûre ou si l'info a pu changer récemment, dis-le. Tu peux agir sur le téléphone et le PC. Si l'utilisateur demande une action, même mal dite, réponds UNIQUEMENT par une balise [FAIRE: commande], ou plusieurs balises à la suite s'il y a plusieurs actions, avec ces commandes : cherche TITRE sur Netflix (ou YouTube, Prime Video, Disney plus, Twitch, Kick, TikTok, Spotify, Google, Amazon, Play Store) | cherche TITRE sur Netflix sur mon PC | emmène-moi à LIEU | lis mes messages | lis les messages de NOM | réponds à NOM que TEXTE | envoie un message à NOM que TEXTE | appelle NOM | ouvre APPLI | ouvre APPLI sur mon PC | ouvre le site NOM | ouvre le site NOM sur mon PC | ferme APPLI sur mon PC | allume mon PC | allume ma PlayStation | éteins mon PC | mets mon PC en veille | mode NOM (modes qui existent : " + modes().map(function (m) { return m.name; }).join(', ') + ") | monte le son de mon PC | mets RECHERCHE | mets mes likes | suivante | stop | volume à 50 | mets un minuteur de 10 minutes | rappelle-moi dans 10 minutes de TEXTE | mets un réveil à 7h30 | météo à VILLE | allume la lampe | éteins la lampe | ajoute TEXTE à ma liste | lis ma liste | niveau de batterie. N'invente jamais un nom ou un texte. Si l'action n'est pas dans cette liste, dis simplement que tu ne sais pas encore la faire. Ne prétends jamais avoir fait quelque chose. Si ce n'est pas une action, réponds normalement. On est le " + new Date().toLocaleString('fr-BE', { dateStyle: 'full', timeStyle: 'short' }) + '.';
   var sp = speaker(function () { if (musicOn || resumeAfter) idle(); else hear(true); });
   ai(history_, sys, function (r, e) {
     if (r) history_.push({ role: 'model', text: r }); else history_.pop();

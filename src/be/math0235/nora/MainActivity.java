@@ -434,6 +434,17 @@ public class MainActivity extends Activity {
             else if (c.equals("play") || c.equals("pause")) player.evaluateJavascript("window.w&&w." + c + "()", null);
         }}); }
 
+        /** Réveille la PlayStation. */
+        @JavascriptInterface public void psWake(final boolean ps5, final String key, final String ip) { net.execute(new Runnable() { public void run() {
+            String r = "none";
+            try {
+                Set<InetAddress> to = new LinkedHashSet<InetAddress>(); if (ip.matches("[0-9.]{7,15}")) to.add(InetAddress.getByName(ip)); to.add(InetAddress.getByName("255.255.255.255"));
+                for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) if (ni.isUp() && !ni.isLoopback()) for (InterfaceAddress ia : ni.getInterfaceAddresses()) if (ia.getBroadcast() != null) to.add(ia.getBroadcast());
+                r = Play.run(ps5, key, to, ps5 ? 9302 : 987, 35);
+            } catch (Exception e) {}
+            emit("ps", r);
+        }}); }
+
         /** Réveille le PC : "paquet magique" Wake-on-LAN sur le wifi. */
         @JavascriptInterface public void wake(final String mac) { net.execute(new Runnable() { public void run() {
             boolean ok = false;

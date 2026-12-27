@@ -2,7 +2,7 @@
 """Nora pour PC : réglages, lien chiffré avec le téléphone, commandes du PC. Fait par math_0235."""
 import ast, base64, ctypes, difflib, glob, hashlib, hmac, io, json, os, queue, re, secrets, shutil, socket, struct, subprocess, sys, threading, time, unicodedata, urllib.parse, urllib.request, webbrowser, zipfile
 
-CODE, NAME = 22, "3.6"
+CODE, NAME = 23, "3.7"
 LOGO = "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAMAAAD04JH5AAABgFBMVEX//////P/+9v788f387v356vz45Pz53v7u3vbz1vz20Pzm0PT4xf3jxfj6uP7nuPnXvuvPs+ftqfvsn/zRpvDDp9+8ntzsj/vUj/bvffzWgPe+leW1kt/BgezzcPzzY/zvWfvLbvW6bu2+XfSljr6lhcSdfb6icdCNcLGcZc2cWtSFYLByW4joT/rlQ/zSQvWvTeyeStuyPtqYPu/PNfu6NPq+KvygMd+gIvWBTr+CRMN6T551RZ+JN+J6OLWILut9LrSEGPV7HLlnSI1WSWFcPXpmMKpdMYBFMVlcJ59hIKldIXhPI39EIWgtIThhEq9KD5JKFGg7EmExE1UsFTstDUYeFCkYDCZLCZszCWsmCVckCUEeCUgdCT0cCTMcCSkXCTwWCTQVCS4XCSYUCScUCR8RCSwPCSYPCSINCSIRCR0QCR0NCR4MCR0QCRkPCRcOCRcNCRYMCRYMCRQMCRILCSALCRwLCRkLCRgLCRYLCRULCRQLCRMLCRILCRELCRCf93wPAAAalUlEQVR4Xu17+VdaS9AtMiOTCkQElFE4TJGIxgFQFBSUeYwog4IgIiAOYYb619/qA8oBTW5yv/fWt95at367N0jt3rWrurq6IcH/spH+l/3/B+A/Bv4/ZmDYf35qNB7r9YeHeqVSbzy/9If/JqP+VRoOnp57/QEMet1282eten9fLZcLhWKl3ngZ/C2IvwfQ7w0BWrlE1Oex24wYhmFG04k3dpW/vS0UCsX6099h+EsAgwFA7Sri3NxQyNdWVpYFSzzePINBpzEXNdhJLIswVBqvf0HDXwEYAlRiZ5sbZoXCvLlps7s8JycuG4ZpFtlUEok0x/xiClzlC4Xi459D+CsAcOXb2fr6ddPpi+Uab6sc9PsPhazXhImYJBKJJjJFs4Vc8XE2EMXg57T8BYDn6PH21vcdXwL3PRi8NB4bj4/1eqVYqTw0263buFuzQCaR2ZqT7G2h8jLtMOj+HwJoRBzb33d8V+hrhijhXl9eXl9enh7rj4+NBoJRfGjVsm4Nm8bgrPvy5eLjlEev6X8GIHL4ffc4Nvsdg1HqDx4bry/PDQSiWYubRBzOki5QLlaIheFE0376DMKfhSB2vLt7ji/+zepeN6YRiUQiDWby/kCEDAavTziGdu5Exltatl21Ku9CeGzZFvOVfwsgF9rdDWUJfz10a9hzJNzmaEwmc0HjTgIMhoP+y/NTvVjs3J6sLi8rfa3GmIOXws0XTrQwHZSR/QEDqaOjY+LqX00LJBKZzqRR2esmbzZXKCS9JpP3EV4fX177/efGY6XYy9lWVtachR7u5KWQ9XHmsfwkdSb2jwCKoaOjKJE79wKJwmSxWDSuzp+5v2917nNBr9frdiefAfr1xstr76lRqUNic02+iXh7reeyCRGDM+/LF+ofovBPABJHRxdF4l9hc1Q2l81mMXTRcrcLD15MxKTMkUhkCh6Jfr/e6Pdf+k+VQc0udz68AvSq2YCIypqf555km38LIHJ0NCX91y9kNpfL5bLYnjto9X+YFqlkCpVMptDodOocicTUeFudystgMBw0GhDLwUsx7jVpmGQ6ncGan/9i8sanlvNPGggfhQoTzElvUkRdWFhA/r39erfrXqAxWEwajc0XCvlsOpVCI5PImmC70kDyHz6hihF0YyIKiUKl0hjzDMaC1uSdLtO/C8Fz6Cg8cf+KYXUNXSQULi5w2V54gKCGwWKzmXSudHVVyKWRyWQyhcUkk2imcq1OKAG9csLEnKNS6dQv3tv2bAx+A6AeOopMPu5ewMDEkkpFQuEC2wt18C7Mc7lsFlum08kW6FQqlUImzzG5TAqZpMm2CWp7qhRuA2wybU6TL88W6N+FoB46nIQ/qZk3QZArk0mlUhHXDc9g4nJRNBZ0er2MS6fT6TQqhUKmCbksMoW0EOwScn5Qz+VPKOTFTGFSmd7tlwwMQ4eJ9095Fzk2gC/SdZlMJuNj0AcTVygSLnIXjUb9FzabzWLiCMhzMuE8QsAOdt63S4D+Qy6vIZ3cFfsfa+EvARD9uzlC4wDcwnXZukwm1QCAiS+TSUWLIqPRKOKiSOAIKBSS1MDCOWDHOwSxPRXLJtpV8bPN4FcAwoT1mzhCfRxeNbr19fV12ZcgICzrMplIZLQbRdwFLqoLLCaigCR0SllsOplCEpXf3Q2H/XrLKyp/rEK/1kCUUP2Q/xMAt0yr061rpW6AoFSHgiE1umyixUWUlygITDqFQhLt7/NZLBqZQsIGYxk8BZ9fnnpxjBiUf9JA5niifzdHiBkfAbQ6rVarXccAkus6LeIC89i+CIUTBGjhsv19A4vFopIpZC+MglAw1Rovw6R78Gmf9nkIQhcT/fGF2J4XIIj71+qCAEYdptWty9Y9LhlSIk4B4oBGJs8ZHPsOKYPFoFBIi1UUhJd+XJR/eIJKED5F8CmAcOg9XEnhkm7P9grg0mF6rVZnAnDrjIgKmcuzLvoiekPAZjMplDl2wOFwOLgsFmLDBA0YPN1p50xd1KsPHuF5pk/7hQYyhN13fUlq2wsAgFGPjgDaJCQxI4ZptetGP4b8jwAgGdAoNJJmcGp1OFAQaBQyO/f80g9+IdEp2iTOReTq4QOCzxgITQqwe0lstBuTAEE9OoPoXAAuoxH51/qNUhkCsLg4CgKTQqXMuSCDKFils1hUREH96Yf3y5wmiJqhhn3N/rM4e377BEAq9P6holCgs++5AMCrN2JGI5aEoHEEwOWSyr5MACywqTQqWRNvg9/icDiEdBaDSmbGO40niC9k0YkCOptr8lh5tiv6CKAbunxXoEkg3rMjCYJLbzQaxwQYMa3O6JFJpQiAcHFRiBig0egkjbvabg2dFqvDwaWz6FSSBur9RsFUH1XA2Nra/odq+BFAapIBSbFYZ7fbUQC9bm/y+QkgaRwx4FmXyvCdSSSTIhXQ6XSSJuiF5zZkrRarw8qmM+gUinf4NHgcH0lewLgmj86Wow8AuqHMNAF2O/7fQZMIbz2DNgTArpXKpCLRF9n6ulS4KFygM2lzGJjqMOi1IGZRWxwWFp1BnxM1J0ekISQ+oeADAAIBr1Lxqt1uRzmAzMtmsE0ALy4MM2qlMplsXYvp16VCoXCByaQw3eD2os641wS/Wq22Wrg0Bp2EwSToT0PDmiIxo4IPAC4mDbBbINbbUQ56bUZ7pg9BJpuuAXhy2WwYioQR08nw/oBJpWqC48PXcNBtwoESIeBT6XSye4JgCFG53P6zOHVsnAWQmSgAtILVvT0PdIwrgiWeOFYFE5VNMQHEXS67zWY0apEKRCIujbroBkiOz16Dbrvd2lMqlWqrGLUJXnjflfqdTflGtvhM3JRnAYQnKZAUr6r29opgWDHY98Q8cbqTZNLotCCAC+lAh5oTqVTIoIvQuTPpHnM97HVa7bJBopQoLUoulcycnEpfwSOX+2pTu+IMgOFFZyJBMabaC4BnzVMqXYeF87Yb0JCYcxoAF94X4O65bA3KUki+uxn0u+1aq6SXSMRipRLTUEkalEYjy5rlzvupGMwAyKQm9Kye6HV7w4LioFa+zVwezAtTHdMcjcJMghdJUCaTCrmLplGOJSen/2G/225Vm3ndslgsFuvKXmxhYXR8BBjCpnzj6mF0XhrZDIDURIJeLLlq8IDHfNOqVfPpMJ/hKXlpNNqcG4K4d6FI4x7vsBUCq8N+p92slX/mdQKxQLiEoRT2et9I8CkUkRahW/sAYKJQW/1EaYjBprPbaiMAq+S96zibRp8zQVIqlK5jqCoADFq1Zq0znCxq0Ou0mj/v7+7vtEtCwRIHdbATi5sVzhbxmDzNQHkSgWQQdCpDLWeODFvt+3w6rCLp0tkFBpOsgaRxvKLncj6Tucpkb6ut7hv0Qbfdqt3f35XufhqXlvj8hYkCEN5NxWb5gbAjTQPITHKgDl6J6gBi5kSv1SzfXI4ALLLYNA1kjfiSerfXl+GLUOgidZkpVdujgo8IqN3f3ZVKN3fNEz6Pz0BN7MSc5o2r8Uc/0cBlnvBRvUR1CpGNTLtVK2UuLxCA/OI8m6GB7DqK+aB0GTYIuax5oSGUSufvW2iAiAfg/q5UKpVuSolYUDTPpU9Nh3zmr9E+ISjTDFwSilRQrDScQcR81ayV8+lUSELSX8cXuVyWBn58CcIwFvXv86kUKoUyR+Ifhi/zP9v94bCP1l+6uUZ2c/PtqoYxGIvE40D861cfEFQ4A4BAgE6i2juFqDn28650fZk65s8dXAeF/IV5DLJCL/RjKh6LwWLQaTQqlcQ4TKVLzU6v12vX7krX6cvU5WU6nXd864CJRSVSUNjYOv81AMIg5EQgMewf9HIK313+Jn15sUtnhUtevlDINUFWaIJe+1LGoFPI+GiARuKGUjf3rU6n3bzPp1MXoWOkjOt9tQfATRMR1jXc+X7cImTtFAPdySAoKV6WGAwHWdjYvM6kL1EERJc1EzqHeyEm/AJQvk4ZhEKxWMxnzZGoJFU4c9dst1s/S5lUSMWiz1suUul9iyrZARN5UqZe2tEw4cg7Uwcat29Qh+sCgc5g2I+Bfc2fTqUudlkU+03LKBYKhagSspPQLV9fplASHB9ZxHQSK5QuNdvt5t3NZUiI5gFkRzj9zaI0QaO7gMFrLuGzb+K24/RFJ3v0FAONhzcAGG8JM6gMex7IyiVn4dAOn7p42cwaDCqxFu0FLBMMe/d5FOwUQnEonttPl2otlDDhVRKVQqXT+KHLs32lqNgFkwgq2Xgs4nNums1fv37d2trxfVqKe93x/7bxeDa3RGXYO8iBb2VZKeHNc/wl8FgMhlU3tDEZdwF1mc1y/iaTSV8iJgz667smyti0c26ORqeRaQxxOP1NzfdCN/vlPehZO/L//fv348/3gpGZODwbrEtUqr2DAIBnRcDjCf13/YLj2zeD/hFtBUJc2cNO7f6ulL9BKrlEedhu1e7SMuG3w8NDC59/nv6mVi9h0OhpxiIY9ofg+7q1tfV99/uYg0/a8iHGEbrhh1CiUhkOTnMACbvRlb7vAzpzWAIoAjIpfaTsYbfdHNW90t3PVrfbbt5fR8K4XYRTl1a1WrDYbAP2rsKnSnVzioKPACoaDoaaT75YiWLgf0+hM6vDYT0F+KHTyaRc8ltyD3rtdqvVarW7/X6/174v3WTSiJDLawRAKWDHOzDetFH5fqiNAOyOY/ABQFA04ivIESsRBXZ8TvPUiB9YrVbr/guASbYukwrpSAXvSTMcDIdDNAhoN3/elW5ubm6ub0rRmFUlETO8PXC9b0jd2i0OYPdNBLMAvLLxyoLzSxJEgf0UFYf4gVptsVicdYCYTofaIS4Z7fSzNirFeEhKpUDUqpYIqO5h9+S9+Nd7kbEGxtVgBoDb9K7XBY4ER3DgwZMz7rOfITJiLiNqR6SLTBrei83YoNdu1X7e39/f/7wKBKxqMZ/qhh/vnxxUWmMJ7I6bgmkAXsJ3YgwBQrB3sOfpt976jWTA5bKjhlAkXKCxp3b6sfV77VazWft534sGzixqMZ/ihnj87V/rA595pMG3QjAFIEj8xiSLI8YRICG2qs0OFO12FzIj6kaFQjaZWOPfbNDvdtqtZu2+50nsW9TieaoX4m+7X6MdN4/qwM6nhWh6imSi8iUSiUS1t7cX6Jar1TZ4VHsel91ux4TIFlBz9EkQUFPaaray9iuLRS1gMOOtt3Hvc+t2UzEC8L7t/W5Ui1GX3hBEW7flchXsKrvLbrfZ9DgCLt6jf9QhAlAFT8CvViuXqIv3b53+c72mH/nfmuxHHwAkRw00bibGOwexcv72tnqrN5zghyJMuiAU8rnMOdEHHaC2vN1s5vXZb2q1kk/GYNzl9Os1oxyPwNb7TvChKx6Cl3i/517gLI+jkMlnb7J3MdWe17hnMxr1MiEa2zPJ7NnruGGv026VYS8QUKvVEhb1TdcvjapRbjZ/3djaOiOwNs3AoNJzBfqEOU4R4yxJJGKJYc9+k8lkru48KnvSptMb9XqdFA2GWDQy4eCDDEWgDB5j2WJRK8VkUWtEwFPvVr9mRgC+EtY/w8DLQy6vmzm+etf5S2KxxGDwXF9dXSUyeyoPeI0qlU6n08mEi1w2k8yclHq8K601waVr76vVSiX/rWI3IKlbUyjQZuzDBzafZcFTMZeNClTXOeJQu5UKaJcEiINoIhaLpQMqFX5g162ik5dYzOdzWVS2xj3OoEGn1YY7o75xqraolRL6lw7ekT6BV4L8m80bkamDCjEEL5VcJibjCWw3ZeLZyZ+6DGgFArHOHovGotG0TWXAhZf0nphMJtOJ2xtMPj4SZk+3Hp2rd4D8KwW0IFruYAgnK3Lc/2YCYm9dB24EDRQTAdsig7Mk0PuIFzt+fyB1GVhfEhv80UAgEPWrVKOhzcTSkdRVvorP5TMBm96WzDrUFrVaqWJgaLmv8AMb+Vc4K8Qh4AyA7ImWPceY5/B4q6745M7T7vcHopdpm0C8F/D7/f6oXqXCS2v+sjzG0M9Gw+enpwcHB/v7dm/x7sxqsajVkj0t+0d/OBiAd3VNIVcoFGYf5ENHxN5/ioF6MZuw0ekMvidbnZw1vQd+vz8SjV57BKvIv99vXx1RkL8Ih9+7WGRFdF/dSpwfWq34+hNCDBpP0LKtrMnlCoV8Mw4QOjoiXINNAxjWC9m8i8ry3RHvF7WnyGkkFb0+Eez5PZ6zM49KZUB3b+Vw+GIyUYN8JpOI+k8dh4cOhwWVgJO8MNjrQVA1cq9A2Vc8OgpNh2+6Ky7m8ouauwLhZgPThc8QgkA0do2t+s/OTk/PdCoVqi7liykAZ+fn5+fHaFDrsKrVauVqPrt+C0XbGiJ/tPw+RI+IF2EzDCARVdqYqTfZk160S2dnOAB/JJaOiu2np6f2U/2q6gQAbkPhi/RkOTiAkX8EQGKErGngVa7h7jciyD0egdxvGECCdRNaAvciZ+8MIUAYorFrrf7UfnBwsLeqtOEALogA3gnAFaCWuKAdM8qR9BVmexF3D9mj3ZkIfNITvu0uA7donqdH/nEM/kDs2q4/3UO2uooGBNnQRWiGARQB60iCyycvdjPKfIXCGYfxhhTe3Z19BPHZdvz0CH3wimgcnu7s9AwPO05B+kR3gPzrVyWIgXQoRAQQPsYjcIgDUCoN9k2FeQOVntiIfQCoHO4e/8G4Ph5/ghZGpfF50vPTs7OD/QOEYgQAJ0C3KkYaSIVSl4SiFjk+HhNgtai/7W+azRsbZvNmBM3Gxubf3Z06mH4UITJfHPoPGhKDzxGenp4dWCwHp4iCsxEAvV5v0K2KUZyI9RpFJHvlP0atu9XicG5ufN3Y+Iq7n1hxd3fnwyOK2RDknHGoDzESi8Ph758fGJSWg4MxgmjarkemWxXgM6LyZQo/AkWv3pvugt9qtTr2dzaQfd2MTD8mOtt968UJNgMguRmHxtBLoXM4HMP5vnJFvb//hiAaQ12ASqXSnrzCQyIVSaUzmctU+PjQgTfsuFX9yP3W1sbGZqT/9spmZFe72ztTY+JPQpAzR6DRaGvm5jkc8fG3lRWlw4EQnKIoRD06nc54EsRfIGQnRfghdn5odY6fecSdGxvb21tbOzGAwXSQjre3p96CfAKgaHbCY78XZ9M5PN63bysrK5YRAITAH9AZvY8AxVy+TJAyetQ0TDitVpRsMefW1vb21rYzMYxik/PYSFvb2863dPhVCDYVOeg/db10Bo8ndqzgBDgcCMDB6emZywsQtZ/5UeRT6XcMg26rNaz6HVaHb+z+PA5wblUvi4mPp+Lb25u5T548EjXgW3NCffDU9iIClOrllRXLIY4A5yAGEPh2gDbibgZhGNcgNJ2v3jUh5tje2t7e3t7xFQBqcGY9tEp4+DwRt5ed7Y0IfLy3JALImeU+qPefWjEWAiBZWVmxjgHs7x/E4fUADQfGggpfXOBz5WG/XWv2m4nzHeR92xl5BRj22hC1HiIEmrd93bn11TmbuLMitMvlkf5jv/uQX+QsLSH/EivaWxEF+1n48c06edEAt2gCUYNepz2A24gT975zPv7AsAfRw8NDq1XMMaEi/AKeja+b5Y8pMNUPPGzI5b5evdd7qGnnBUsrSAKHIwAORwIe961TGi6HLxACGCTORovf8U0e6HTh8hCZVbCUhGEDfGbzRvyfHrMl5HK5s1187jWaXo5AsLyysqYcM2D1A5yi4QjRbi7CF6nc7OJH1oMY7v9QzTNBBQJmszza/fT9AkEDEblCbs4+1J+fizUtb/kNAKJgfwgx6+HUazq8JRsHfvc4Ml1hh108BDgFJ4NeQKFY83U+fUs3A0Ahd3aKD8+Nh4x0GUVgzYK+xGENADitb3O1sRWjTpz63ePIdJOHDidtCI/8WwOtVkAuXzlpffaAZVoDCdS6KJytdqVeaSZWl1ck6OYNV0EFEtZdogJykZH3nePITIODEmPQaw/PRyGIDX/61tYErvtPH7BMAyhuoPbBvJkY9OrFatYmWVlTKNS7VisKfuTY/zZFLcZ8b6KPTYUV33mGQ/TcuX+D+z/OdkqulWWe675AfFo1Ze+FaAh2BT5H3XAmWjDsdeMew+bmN+e5PzqhOBv1OXe2t7bQ0okvHJHu0AlgOOj3up12FSLI/1m9kzUuL/FOSrmHT14QzdaBQXFzNMf9urVzFs1OP3ob5hLR8PHh7i7i3ekjFISx7Nudbrfb7XQ6aFparR4fWh1R+BnTCXj8k1Ku8ulz0tlCBNlNdHhHA4zv33d3js/Pw34/2vDRQPxod2Q7Z9GZ93hIdLVmqz0aV7aa1epdL2W1nheg5JMIOIuBfK749Mkm8IEBeIWcE59ffP/+fexu92hiu7u7x6NXvbNWLVerNWTVarVaLt9WM4eOGLQSRgFvXpPI5iq/8T+1GQ1hENnBAeD+Cc6RhQhaIFrtrky029t89tz/CKUTMW9+3pbJ/nb9s235K3Rj5zvfxxS8Izi+SM1I7t1qpdLdyG7vSrel23z+JpvJQdO7zuEwFgP5bOG36/94LhgCPGejvvNj3EKhcCSW+UUNA4Bm/iaPT2VL+ZHdZLP5OkAC43Hm57GrfLbw8Dv+//FJ5++tdnNzM/aL23Umk8k3AOLGJQ5nXhTIZ3PF+vOv9fchC/7OyuhycOz5+vo6k0ln8NwNGpd4PM6CKZPP3lYaxIvyT+13g8o3Q63vxeXUV3XymTR+OTn2nU5f4d4rXq2Ax+PxjYlSrlB8ePpl/Xm3PwGQvgghS92M/6p1k562TPa2hspB0CYRCJZ4AmOsXMgVHxrdf6D/zzVwhUM4DqVGd8vd8h26KEIhyN+OG52i16ZaWV5eFqzaEve3heJD4/mPfmzyJwwgy4RDo2oQvvxYCXMxj0G5trKysrys92Vrf+H+nx42E+0hNYJwdBQKhaOJTDaXy2UTUXQZuGGWy+Vra2t6V7zWKhYrjefeH63+z0Mwtvw7hnGp3kaHoI2vZoVCoTb64q1+q1ip/4X3v2JgZJVEOHQ88o8K5ne0eW2iX70U0NP6+lN//KOLP7Y/1cCUFa6ikTA+EzrzRaKJAuK732j8q996/SsAszbo/Svff6+B/xf2f4WB/4n9B+A/Bv5j4D8G/mPg/wDouAlrH5ZyFQAAAABJRU5ErkJggg=="
 UPDATE = "https://raw.githubusercontent.com/matheo7-frz/Nora/main/dist/"
 DISCORD_ID = "1586851358617636917"
@@ -438,6 +438,182 @@ def cable_(wifi=None):
         try: adb("kill-server", t=10)
         except Exception: pass
 
+# ---------- PlayStation : la clé que NOX REMOTE a reçue quand tu as associé la console ----------
+def qt(v):
+    """NOX REMOTE range ses réglages au format Qt : @ByteArray(...), en texte ou en binaire."""
+    if isinstance(v, bytes): v = v.decode("utf-16-le", "ignore")
+    return v if isinstance(v, str) else ""
+def console(v):
+    m = re.match(r"@ByteArray\(([0-9a-fA-F]{6,8})(?![0-9a-fA-F])", qt(v.get("rp_regist_key")))
+    if not m: return None
+    try: ps5 = int(v.get("target") or 0) >= 1000000
+    except ValueError: ps5 = True
+    return {"name": qt(v.get("server_nickname"))[:40] or ("PS5" if ps5 else "PS4"), "ps5": ps5, "key": m.group(1).lower(), "ip": ""}
+def consoles():
+    import winreg
+    out = []
+    def vals(k): return {n: d for n, d, _ in (winreg.EnumValue(k, i) for i in range(winreg.QueryInfoKey(k)[1]))}
+    def subs(k): return [winreg.EnumKey(k, i) for i in range(winreg.QueryInfoKey(k)[0])]
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Chiaki") as top:
+            for app in subs(top):
+                try:
+                    with winreg.OpenKey(top, app + r"\registered_hosts") as h:
+                        for n in subs(h):
+                            with winreg.OpenKey(h, n) as k: c = console(vals(k))
+                            if c and c["key"] not in [x["key"] for x in out]: out.append(c)
+                except OSError: pass
+    except OSError: pass
+    return sorted(out, key=lambda c: not c["ps5"])
+
+def nox_account():
+    """L'identifiant PSN que NOX REMOTE connaît déjà, s'il est sur ce PC."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Chiaki\Chiaki\settings") as k: v = qt(winreg.QueryValueEx(k, "psn_account_id")[0])
+        return v if len(base64.b64decode(v)) == 8 else ""
+    except (OSError, ValueError): return ""
+
+# ---------- associer la console dans Nora : compte PSN + code à 8 chiffres (protocole public de PS Remote Play) ----------
+PSN = "https://auth.api.sonyentertainmentnetwork.com/2.0/oauth/"; PSBACK = "https://remoteplay.dl.playstation.net/remoteplay/redirect"
+PSID = ("ba495a24-818c-472b-b12d-ff231c1b5745", "mvaiZkRsAsI1IBkY")   # identifiants publics de l'appli PS Remote Play, pas les tiens
+def psn_page(): return PSN + "authorize?" + urllib.parse.urlencode({"service_entity": "urn:service-entity:psn", "response_type": "code", "client_id": PSID[0], "redirect_uri": PSBACK, "scope": "psn:clientapp", "request_locale": "fr_FR", "ui": "pr", "service_logo": "ps", "layout_type": "popup", "smcid": "remoteplay", "prompt": "always", "PlatformPrivacyWs1": "minimal"})
+def psn_account(back):
+    """Adresse de la page de fin -> identifiant du compte. Rien d'autre n'est gardé, ni jeton ni mot de passe."""
+    q = urllib.parse.parse_qs(urllib.parse.urlsplit(back.strip()).query).get("code") if back.strip().startswith(PSBACK) else None
+    if not q: raise ValueError("Ce n'est pas la bonne adresse. Copie toute l'adresse de la page où il est écrit « redirect ».")
+    h = {"Authorization": "Basic " + base64.b64encode(":".join(PSID).encode()).decode(), "Content-Type": "application/x-www-form-urlencoded"}
+    def get(u, d=None):
+        with urllib.request.urlopen(urllib.request.Request(u, d, h), timeout=12) as f: return json.loads(f.read())
+    try: t = get(PSN + "token", urllib.parse.urlencode({"grant_type": "authorization_code", "code": q[0], "redirect_uri": PSBACK, "scope": "psn:clientapp"}).encode())["access_token"]; n = int(get(PSN + "token/" + urllib.parse.quote(t, safe=""))["user_id"])
+    except (OSError, KeyError, ValueError): raise ValueError("Sony a refusé. L'adresse ne marche qu'une fois : reconnecte-toi et copie la nouvelle.")
+    return base64.b64encode(n.to_bytes(8, "little")).decode()
+
+def _box():
+    p = q = 1; b = [0x63] * 256
+    while True:
+        p = p ^ (p << 1) & 255 ^ (0x1b if p & 128 else 0); q ^= q << 1; q ^= q << 2; q ^= q << 4; q &= 255
+        if q & 128: q ^= 9
+        b[p] = q ^ (q << 1 | q >> 7) & 255 ^ (q << 2 | q >> 6) & 255 ^ (q << 3 | q >> 5) & 255 ^ (q << 4 | q >> 4) & 255 ^ 0x63
+        if p == 1: return b
+SB = _box()
+def aes(key, blk):
+    """Un bloc AES-128 (Python n'en a pas de base)."""
+    k = [list(key[i:i + 4]) for i in range(0, 16, 4)]; rc = 1; x2 = lambda a: (a << 1 ^ (27 if a & 128 else 0)) & 255
+    for i in range(4, 44):
+        t = k[-1]
+        if i % 4 == 0: t = [SB[a] for a in t[1:] + t[:1]]; t[0] ^= rc; rc = x2(rc)
+        k.append([a ^ b for a, b in zip(k[i - 4], t)])
+    rk = [sum(k[i:i + 4], []) for i in range(0, 44, 4)]; s = [a ^ b for a, b in zip(blk, rk[0])]
+    for n in range(1, 11):
+        s = [SB[s[(i + 4 * (i % 4)) % 16]] for i in range(16)]
+        if n < 10: s = [x2(s[c + j]) ^ x2(s[c + (j + 1) % 4]) ^ s[c + (j + 1) % 4] ^ s[c + (j + 2) % 4] ^ s[c + (j + 3) % 4] for c in range(0, 16, 4) for j in range(4)]
+        s = [a ^ b for a, b in zip(s, rk[n])]
+    return bytes(s)
+def cfb(key, iv, d, dec=False):
+    out = b""
+    for i in range(0, len(d), 16): c = bytes(a ^ b for a, b in zip(d[i:i + 16], aes(key, iv))); out += c; iv = d[i:i + 16] if dec else c
+    return out
+PSK = {True: (b"SRC3", b"RES3", "ps5", "1.0", "d860e146bdb0bd94b460070bb14fe723", "a83761b527fc076e62433aa701958a85", -45, "464687b349ca8ce859c5270f5d7a69d6"),
+       False: (b"SRC2", b"RES2", "ps4", "10.0", "cebcb640080776047b85e85bf3ec9463", "5febfef891b04246a625a87a6bcc4958", 41, "20d66f5904ea7c14e557ffc52e488ac8")}
+def regist(ps5, acct, pin, nonce):
+    """La demande d'association, et ce qu'il faut pour lire la réponse."""
+    _, _, path, ver, k0, k1, off, hk = PSK[ps5]
+    k = bytearray(bytes.fromhex(k0)); k[12:] = bytes(a ^ b for a, b in zip(k[12:], int(pin).to_bytes(4, "big"))); k = bytes(k)
+    m = bytes(((n ^ s) + off + i) % 256 for i, (n, s) in enumerate(zip(nonce, bytes.fromhex(k1))))
+    iv = lambda n: hmac.new(bytes.fromhex(hk), nonce + n.to_bytes(8, "big"), hashlib.sha256).digest()[:16]
+    body = b"A" * 199 + m[8:] + b"A" * 194 + m[:8] + b"A" * 71 + cfb(k, iv(0), ("Client-Type: dabfa2ec873de5839bee8d3f4c0239c4282c07c25c6077a2931afcf0adc0d34f\r\nNp-AccountId: %s\r\n" % acct).encode())
+    head = "POST /sie/%s/rp/sess/rgst HTTP/1.1\r\n HTTP/1.1\r\nHOST: 10.0.2.15\r\nUser-Agent: remoteplay Windows\r\nConnection: close\r\nContent-Length: %d\r\nRP-Version: %s\r\n\r\n" % (path, len(body), ver)
+    return head.encode() + body, k, iv(0)
+def ps_find(wait=3, to=None):
+    """Consoles allumées ou en repos sur le réseau : [(ip, ps5, allumée, nom)]."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1); s.settimeout(.3); out = {}
+    if not to:
+        to = {"255.255.255.255"}
+        try: to |= {a.rsplit(".", 1)[0] + ".255" for a in socket.gethostbyname_ex(socket.gethostname())[2] if not a.startswith("127.")}
+        except OSError: pass
+    end = time.time() + wait
+    while time.time() < end and not out:
+        for a in to:
+            for port, v in ((9302, "00030010"), (987, "00020020")):
+                try: s.sendto(("SRCH * HTTP/1.1\ndevice-discovery-protocol-version:%s\n" % v).encode(), (a, port))
+                except OSError: pass
+        stop = time.time() + 1
+        while time.time() < stop:
+            try: d, w = s.recvfrom(2048)
+            except OSError: continue
+            t = d.decode("utf-8", "ignore"); c = re.match(r"HTTP/1\.1 (\d+)", t); g = lambda n: (re.search(r"(?mi)^%s:(.*)$" % n, t) or [0, ""])[1].strip()
+            if c and c[1] in ("200", "620"): out[w[0]] = (w[0], g("host-type").upper() != "PS4", c[1] == "200", g("host-name")[:40])
+    s.close(); return list(out.values())
+def ps_join(ip, ps5, name, acct, pin):
+    u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.settimeout(1); ok = False
+    for _ in range(3):
+        try: u.sendto(PSK[ps5][0], (ip, 9295)); ok = u.recv(64)[:4] == PSK[ps5][1]
+        except OSError: pass
+        if ok: break
+    u.close()
+    if not ok: raise ValueError("Ta console n'affiche pas de code. Laisse l'écran avec le code à 8 chiffres ouvert, puis réessaie.")
+    req, k, iv = regist(ps5, acct, pin, secrets.token_bytes(16)); d = b""
+    try:
+        with socket.create_connection((ip, 9295), 6) as c:
+            c.sendall(req)
+            while len(d) < 8192:
+                b = c.recv(2048)
+                if not b: break
+                d += b
+                h, sep, rest = d.partition(b"\r\n\r\n"); n = re.search(rb"(?i)content-length: *(\d+)", h)
+                if sep and n and len(rest) >= int(n[1]): break
+    except OSError: pass
+    h, _, rest = d.partition(b"\r\n\r\n")
+    if b" 200 " not in h.split(b"\r\n")[0] + b" ": raise ValueError("La console a refusé. Vérifie le code à 8 chiffres et que c'est le bon compte PSN.")
+    m = re.search(r"RegistKey: *([0-9a-fA-F]+)", cfb(k, iv, rest, True).decode("latin-1"))
+    key = bytes.fromhex(m[1]).rstrip(b"\0").decode("latin-1") if m and len(m[1]) % 2 == 0 else ""
+    if not re.fullmatch(r"[0-9a-fA-F]{1,8}", key): raise ValueError("Je n'ai pas compris la réponse de la console. Réessaie.")
+    return {"name": name or ("PS5" if ps5 else "PS4"), "ps5": ps5, "key": key.lower(), "ip": ip}
+def ps_keep(l):
+    try: old = json.loads(cfg["set"].get("ps") or "[]")
+    except ValueError: old = []
+    cfg["set"]["ps"] = json.dumps(l + [o for o in old if o["ps5"] not in [c["ps5"] for c in l]]); cfg["todo"] = True; save(); push(); ev.put(("fill", None))
+def ps_pair(back, pin):
+    say_ = lambda t, bad=False: ev.put(("ps", (t, bad)))
+    try:
+        pin = re.sub(r"\D", "", pin)
+        if back.strip(): say_("Je vérifie ton compte PSN…"); cfg["psid"] = psn_account(back); save()
+        acct = cfg.get("psid") or (nox_account() if WIN else "")
+        if not acct: raise ValueError("Fais d'abord l'étape 1 : connecte-toi à PSN et colle l'adresse.")
+        if len(pin) != 8: raise ValueError("Compte PSN reconnu. Il manque le code à 8 chiffres de la console.")
+        say_("Je cherche ta console…"); l = [c for c in ps_find(6) if c[2]]
+        if not l: raise ValueError("Je ne trouve pas de PlayStation allumée. Allume-la, sur la même box que ce PC.")
+        err = None
+        for ip, ps5, _, name in l:
+            try: ps_keep([ps_join(ip, ps5, name, acct, pin)]); return say_("C'est fait ! Mets la console en mode repos, puis dis « allume ma PlayStation ».")
+            except ValueError as e: err = e
+        raise err
+    except ValueError as e: say_(str(e), True)
+    except Exception as e: say_("Ça n'a pas marché (%s)." % type(e).__name__, True)
+
+# ---------- réveil du PC par le réseau : réglages de Windows (demande l'autorisation administrateur) ----------
+WOL = r"""$m='@MAC@';$o='@OUT@';$a=Get-NetAdapter -Physical|Where-Object{$_.MacAddress -eq $m}|Select-Object -First 1
+if(-not $a){'nocard'|Set-Content $o;exit}
+Set-NetAdapterPowerManagement -Name $a.Name -WakeOnMagicPacket Enabled -NoRestart -ErrorAction SilentlyContinue
+foreach($k in '*WakeOnMagicPacket','S5WakeOnLan'){Set-NetAdapterAdvancedProperty -Name $a.Name -RegistryKeyword $k -RegistryValue 1 -NoRestart -ErrorAction SilentlyContinue}
+powercfg /deviceenablewake $a.InterfaceDescription|Out-Null
+Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' HiberbootEnabled 0 -ErrorAction SilentlyContinue
+if((powercfg /devicequery wake_armed) -contains $a.InterfaceDescription){'ok'|Set-Content $o}else{'no'|Set-Content $o}"""
+def wol_setup():
+    m = cfg["set"].get("mac", ""); out = os.path.join(DIR, "wol.txt"); os.makedirs(DIR, exist_ok=True)
+    if not re.fullmatch(r"([0-9A-F]{2}-){5}[0-9A-F]{2}", m): return ev.put(("boot", ("Relie d'abord le téléphone une fois, pour que je connaisse la carte réseau du PC.", True)))
+    try: os.remove(out)
+    except OSError: pass
+    c = "; ".join(l for l in WOL.replace("@MAC@", m).replace("@OUT@", out.replace("'", "''")).splitlines())
+    if ctypes.windll.shell32.ShellExecuteW(None, "runas", "powershell.exe", '-NoProfile -WindowStyle Hidden -Command "%s"' % c.replace('"', '\\"'), None, 0) <= 32: return ev.put(("boot", ("Tu as refusé l'autorisation. Je n'ai rien changé.", True)))
+    ev.put(("boot", ("Je règle Windows…", False)))
+    for _ in range(80):
+        time.sleep(.5)
+        if os.path.exists(out): time.sleep(.3); r = open(out, encoding="utf-8-sig", errors="ignore").read().strip(); break
+    else: r = ""
+    ev.put(("boot", {"ok": ("C'est réglé. Redémarre le PC une fois, éteins-le, puis dis « allume mon PC ».", False), "no": ("Windows a refusé le réveil par le réseau pour cette carte. Mets plutôt le PC en veille : « mets mon PC en veille ».", True), "nocard": ("Je ne trouve pas la carte réseau du PC.", True)}.get(r, ("Je n'ai pas eu de réponse de Windows. Réessaie.", True))))
+
 # ---------- mises à jour automatiques ----------
 def check():
     """Cherche une version plus récente sur GitHub. Renvoie ce qui s'est passé, en une phrase."""
@@ -538,7 +714,7 @@ def main():
     def tab(n):
         for k in pages: tabs[k].config(fg=AMB if k == n else DIM, font=F(11, "bold" if k == n else "normal"))
         pages[n].tkraise()
-    for n in ("Parler", "Réglages", "Applis", "Modes", "Messages", "Autorisations"):
+    for n in ("Parler", "Réglages", "Applis", "Modes", "Allumer", "Messages", "Droits"):
         pages[n] = tk.Frame(body, bg=BG); pages[n].grid(row=0, column=0, sticky="nsew")
         tabs[n] = tk.Button(bar, text=n, command=lambda n=n: tab(n), bg=BG, activebackground=BG, activeforeground=AMB, relief="flat", bd=0, cursor="hand2", highlightthickness=0); tabs[n].pack(side="left", padx=(0, px(8)), pady=px(4))
     talk = pages["Parler"]; tk.Label(talk, text="Écris ce que tu dirais à Nora. C'est ton téléphone qui le fait.", font=F(10), bg=BG, fg=DIM).pack(anchor="w", padx=px(24), pady=(px(12), px(6)))
@@ -584,6 +760,19 @@ def main():
         if "=" in l: send(); order("mode " + l.split("=")[0].strip()); tab("Parler")
     mb = tk.Frame(md, bg=BG); mb.pack(anchor="w", padx=px(24)); button(mb, "Ajouter un programme", add_prog).pack(side="left"); button(mb, "Essayer le mode de cette ligne", try_mode).pack(side="left", padx=px(8))
     hint(md, "À la voix : « ajoute Spotify au mode travail », « enlève Discord du mode travail ».", 8)
+    on = pages["Allumer"]; tk.Label(on, text="PlayStation", font=F(12, "bold"), bg=BG, fg=INK).pack(anchor="w", padx=px(24), pady=(px(12), 0))
+    psl = tk.Label(on, text="Pas connectée", font=F(10), bg=BG, fg=DIM, wraplength=px(500), justify="left"); psl.pack(anchor="w", padx=px(24), pady=px(4))
+    pf = tk.Frame(on, bg=BG); pf.pack(anchor="w", padx=px(24)); pse = entry(pf, 34); psc = entry(pf, 12)
+    lab = lambda t, n: tk.Label(pf, text=t, font=F(10), bg=BG, fg=INK).grid(row=n, column=0, sticky="w", pady=px(4), padx=(0, px(12)))
+    lab("1. Ton compte", 0); button(pf, "Se connecter à PSN", lambda: webbrowser.open(psn_page())).grid(row=0, column=1, sticky="w")
+    lab("2. Adresse de la page « redirect »", 1); pse.grid(row=1, column=1, sticky="w", ipady=px(3)); lab("3. Code à 8 chiffres de la console", 2); psc.grid(row=2, column=1, sticky="w", ipady=px(3))
+    def ps_go(): threading.Thread(target=ps_pair, args=(pse.get(), psc.get()), daemon=True).start(); pse.delete(0, "end")
+    button(on, "Associer ma PlayStation", ps_go, True).pack(anchor="w", padx=px(24), pady=(px(6), 0))
+    hint(on, "Code : sur la PS5, Paramètres > Système > Utilisation à distance > Associer un appareil. Pour le réveil : Système > Économie d'énergie > Fonctions disponibles en mode repos, active « Rester connecté à Internet » et « Activer la PS5 depuis le réseau ».", 6)
+    tk.Label(on, text="Ce PC", font=F(12, "bold"), bg=BG, fg=INK).pack(anchor="w", padx=px(24), pady=(px(14), 0))
+    bl = tk.Label(on, text="Prépare Windows à se réveiller quand Nora l'appelle. Ça active le réveil par le réseau sur ta carte et désactive le démarrage rapide de Windows. Le BIOS n'est pas touché.", font=F(10), bg=BG, fg=DIM, wraplength=px(500), justify="left"); bl.pack(anchor="w", padx=px(24), pady=px(4))
+    button(on, "Préparer le réveil du PC", lambda: WIN and threading.Thread(target=wol_setup, daemon=True).start(), True).pack(anchor="w", padx=px(24))
+    hint(on, "Certains PC refusent de s'allumer quand ils sont complètement éteints. Dans ce cas, dis « mets mon PC en veille » au lieu de l'éteindre.", 6)
     ms = pages["Messages"]; mst = tk.Label(ms, text="Module pas encore installé", font=F(12, "bold"), bg=BG, fg=INK); mst.pack(anchor="w", padx=px(24), pady=(px(12), 0))
     hint(ms, "Pour lire tes messages et annoncer tes appels, il faut un module installé par câble. Sur le téléphone : Paramètres, À propos, touche 7 fois « Numéro de build » (ou « Version »), puis active « Débogage USB » dans les options pour les développeurs. Branche le câble, puis clique.", 4)
     cb = tk.Label(ms, text="Ça autorise Nora à : lire les notifications, ouvrir une appli quand elle n'est pas à l'écran, et rester active en veille.", font=F(10), bg=BG, fg=DIM, wraplength=px(500), justify="left"); cb.pack(anchor="w", padx=px(24), pady=(0, px(6)))
@@ -602,7 +791,7 @@ def main():
     M = {}
     for k, t, d in (("readMsgs", "Lire mes messages à voix haute", 1), ("readCalls", "Dire qui m'appelle", 1), ("dnd", "Se taire quand le téléphone est en « Ne pas déranger »", 0)): M[k] = tk.IntVar(value=d); box(ms, t, M[k])
     hint(ms, "Applis à ne pas lire, séparées par une virgule :", 8); sk = entry(ms); sk.pack(fill="x", padx=px(24), ipady=px(5))
-    can = pages["Autorisations"]; tk.Label(can, text="Décoche ce que tu ne veux pas.", font=F(10), bg=BG, fg=DIM).pack(anchor="w", padx=px(24), pady=(px(12), px(4))); NO = {}
+    can = pages["Droits"]; tk.Label(can, text="Décoche ce que tu ne veux pas.", font=F(10), bg=BG, fg=DIM).pack(anchor="w", padx=px(24), pady=(px(12), px(4))); NO = {}
     for k, t in (("torch", "Allumer la lampe torche"), ("apps", "Ouvrir des applis (Facebook, Snap, TikTok…)"), ("music", "Mettre de la musique SoundCloud"), ("msg", "Préparer des SMS et des appels"), ("pc", "Allumer, éteindre et commander ce PC"), ("ai", "Répondre aux questions avec l'IA")):
         NO[k] = tk.IntVar(value=1); tk.Checkbutton(can, text=t, variable=NO[k], font=F(10), bg=BG, fg=INK, selectcolor=CARD, activebackground=BG, activeforeground=INK, relief="flat", highlightthickness=0).pack(anchor="w", padx=px(20))
     tk.Label(can, text="Tes contacts, un par ligne. Exemple :  maman = 0470 12 34 56", font=F(10), bg=BG, fg=DIM).pack(anchor="w", padx=px(24), pady=(px(12), px(4)))
@@ -673,6 +862,9 @@ def main():
         mo.delete("1.0", "end"); mo.insert("1.0", s.get("modes") or "travail = Claude, Discord"); al.delete("1.0", "end"); al.insert("1.0", s.get("alias") or ""); sk.delete(0, "end"); sk.insert(0, s.get("skipApps") if s.get("skipSet") else "Discord")
         for k, v in M.items(): v.set(int(s.get(k) or ("0" if k == "dnd" else "1")))
         ct.delete("1.0", "end"); ct.insert("1.0", s.get("contacts") or "")
+        try: pl = [c["name"] for c in json.loads(s.get("ps") or "[]")]
+        except (ValueError, KeyError, TypeError): pl = []
+        psl.config(text="Connectée : " + ", ".join(pl) if pl else "Pas connectée", fg=MINT if pl else DIM)
         dn.config(text=s.get("discordName") or "Pas connecté"); sn.config(text=s.get("scUser") or "Pas connecté")
     def say(t, c=AMB): note.config(text=t, fg=c)
     def send(): collect(); say("J'envoie…") if push() else say("C'est enregistré. Je l'enverrai dès que ton téléphone sera là.")
@@ -701,6 +893,8 @@ def main():
                 elif k == "mod": mst.config(text="Module installé, tout est prêt" if d[0] else "Module pas encore installé", fg=MINT if d[0] else INK)
                 elif k == "cable": cb.config(text=d[0], fg=RED if d[1] else AMB)
                 elif k == "miss" and flat(d) not in flat(al.get("1.0", "end")): al.insert("end", ("" if al.get("1.0", "end").strip() == "" else "\n") + d + " = "); say("Je n'ai pas reconnu « %s ». Va dans Applis et écris le vrai nom après le signe =." % d)
+                elif k == "ps": psl.config(text=d[0], fg=RED if d[1] else MINT)
+                elif k == "boot": bl.config(text=d[0], fg=RED if d[1] else AMB)
                 elif k == "note": say(d)
                 elif k == "bad": say(d, RED)
                 elif k == "show": r.deiconify(); r.lift()
@@ -717,5 +911,9 @@ def main():
     if "--quiet" in sys.argv: r.iconify()
     threading.Thread(target=loop, daemon=True).start()
     if WIN: threading.Thread(target=update, daemon=True).start()
+    if WIN and not cfg["set"].get("ps"):
+        try: old = consoles()
+        except Exception: old = []
+        if old: ps_keep(old)   # déjà associée par NOX REMOTE : rien à refaire
     r.mainloop()
 if __name__ == "__main__": main()

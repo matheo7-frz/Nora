@@ -82,6 +82,8 @@
     if (has(/^(monte|augmente|plus fort|mets\s+plus fort)/)) return { do: 'volume', by: 15 };
     if (has(/^(baisse|diminue|moins fort|mets\s+moins fort)/)) return { do: 'volume', by: -15 };
 
+    m = /^(allume|demarre|reveille|lance|ouvre|mets|eteins|arrete|coupe)\s+(?:(?:moi|ma|la|mon|le)\s+)*(?:play ?station|play|p ?s ?(?=[45]|cinq|quatre|$)|console)\s*(4|5|quatre|cinq)?$/.exec(f);
+    if (m) return /^(eteins|arrete|coupe)/.test(m[1]) ? { do: 'psoff' } : { do: 'ps', n: /4|quatre/.test(m[2] || '') ? 4 : /5|cinq/.test(m[2] || '') ? 5 : 0 };
     if (has(/(allume|demarre|reveille|lance)\s+(mon|le|l|ma|la)\s+(pc|p c|ordi|ordinateur|tour|gaming)(\s|$)/)) return { do: 'pc' };
     if (has(/(eteins|arrete|redemarre|verrouille|mets)\s+(?:mon|le|l)\s+(?:pc|p c|ordi|ordinateur)(\s+en veille)?/)) return m[2] ? { do: 'pccmd', c: 'sleep' } : m[1] === 'mets' ? { do: 'ask', text: clean(raw) } : { do: 'pccmd', c: { eteins: 'off', arrete: 'off', redemarre: 'restart', verrouille: 'lock' }[m[1]] };
     if (has(/^(allume|mets|eteins|coupe|arrete)\s+(la\s+|le\s+|ma\s+)?(lampe|torche|lumiere|flash)/)) return { do: 'torch', on: /^(allume|mets)/.test(f) };
@@ -137,7 +139,7 @@
     return { do: 'ask', text: clean(raw) };
   }
   // « ouvre Snap et monte le son » -> deux ordres, seulement si chaque morceau est vraiment un ordre
-  var ALONE = { open: 1, torch: 1, volume: 1, play: 1, likes: 1, pc: 1, pccmd: 1, timer: 1, alarm: 1, time: 1, date: 1, battery: 1, weather: 1, find: 1, site: 1, mode: 1, stop: 1, next: 1, messages: 1, listadd: 1, coin: 1, joke: 1 };
+  var ALONE = { open: 1, torch: 1, volume: 1, play: 1, likes: 1, pc: 1, pccmd: 1, timer: 1, alarm: 1, time: 1, date: 1, battery: 1, weather: 1, find: 1, site: 1, mode: 1, ps: 1, stop: 1, next: 1, messages: 1, listadd: 1, coin: 1, joke: 1 };
   function split(raw) {
     var one = understand(raw); if (one.do === 'reply' || one.do === 'find' || (one.do === 'timer' && one.label)) return [raw];
     var p = raw.split(/\s*(?:,\s*)?(?:\s(?:et puis|et après|et ensuite|puis|ensuite|et)\s)\s*/i).filter(Boolean); if (p.length < 2 || p.length > 5) return [raw];
