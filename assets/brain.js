@@ -41,6 +41,7 @@
     m = /[\s,]+(?:s il te plait|stp|merci)$/.exec(f); if (m) { t = t.slice(0, m.index); f = f.slice(0, m.index); }
     f = f.replace(/^mettre /, 'mets   ').replace(/^lancer /, 'lance  ').replace(/^jouer /, 'joue  ').replace(/^allumer /, 'allume  ').replace(/^eteindre /, 'eteins   ').replace(/^repondre /, 'reponds  ').replace(/^ouvrir /, 'ouvre  ').replace(/^lire /, 'lis  ').replace(/^ajouter /, 'ajoute  ');
     function has(r) { m = r.exec(f); return !!m; }
+    var onTel = /\s+(?:sur|depuis|dans)\s+(?:mon\s+|le\s+)?(?:telephone|tel|portable|gsm)$/.exec(f), tel = !!onTel; if (tel) { t = t.slice(0, onTel.index); f = f.slice(0, onTel.index); }
     // reprend le texte d'origine du groupe final de m
     function tail(g) { var i = f.length - m[g].length; return clean(t.slice(i)); }
 
@@ -99,12 +100,13 @@
 
     if (has(/^(?:appelle|telephone|appeler|telephoner)\s+(?:a\s+)?(.+)$/)) return { do: 'call', to: tail(1) };
     if (has(/^(?:mets?|joue|lance|balance)\s+(?:moi\s+|nous\s+)?mes\s+(?:likes?|sons|musiques|favoris|sons likes)/)) return { do: 'likes' };
-    if (has(/^(?:ouvre|allume|demarre|va\s+sur|aller\s+sur|vas\s+sur)\s+(?:moi\s+)?(?:l\s+appli(?:cation)?\s+)?(.+)$/)) return { do: 'open', app: tail(1) };
+    if (has(/^(?:ouvre|allume|demarre|va\s+sur|aller\s+sur|vas\s+sur)\s+(?:moi\s+)?(?:l\s+appli(?:cation)?\s+)?(.+)$/)) return { do: 'open', app: tail(1), tel: tel };
     if (has(/^(mets?|mais|met|joue|lance|balance|passe|ecouter|je veux ecouter|j ai envie d ecouter)\s+(?:moi\s+|nous\s+)?(.+)$/)) {
       var verb = m[1], q = m[2], w = /^(?:(?:de la|du|une?|la|le|les|des)\s+)?(?:musiques?|sons?|chansons?|titres?|morceaux?)(?:\s+(?:de la|de l|de|du|d|qui s appelle|des))?(?:\s+|$)|^(?:du|de la|de l)\s+/.exec(q);
       q = clean(t.slice(f.length - q.length + (w ? w[0].length : 0))).replace(/\s+(?:sur|avec|dans)\s+(?:sound\s?cloud|spotify)$/i, '');
       if (/^(sur\s+)?(sound\s?cloud|spotify)$/i.test(q)) q = '';
       if (verb === 'mais' && f.length > 45) return { do: 'ask', text: clean(raw) };
+      if (tel && verb === 'lance' && !w) return { do: 'open', app: q, tel: true };
       return { do: 'play', q: q, app: verb === 'lance' && !w ? q : '' };
     }
     return { do: 'ask', text: clean(raw) };
@@ -126,7 +128,16 @@
     });
     return { msg: best, text: best ? body(off + len) : '', named: clean(t.slice(off).split(/\s+(?:que|qu')/)[0]) };
   }
+  // ressemblance entre deux noms, à l'oreille : « fixera » -> « Flixora »
+  function key(s) { return flat(s).replace(/[^a-z0-9]/g, ''); }
+  function sound(s) { return key(s).replace(/ph/g, 'f').replace(/qu|ck|c(?=[aouklr]|$)|q/g, 'k').replace(/y/g, 'i').replace(/z/g, 's').replace(/(eau|au)/g, 'o').replace(/h/g, '').replace(/(.)\1/g, '$1'); }
+  function near(a, b) { a = sound(a); b = sound(b); if (!a || !b) return 0; var p = [], i, j; for (j = 0; j <= b.length; j++) p[j] = j; for (i = 1; i <= a.length; i++) { var d = p[0]; p[0] = i; for (j = 1; j <= b.length; j++) { var t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, d + (a[i - 1] === b[j - 1] ? 0 : 1)); d = t; } } return 1 - p[b.length] / Math.max(a.length, b.length); }
+  function match(name, list, min) {
+    var q = key(name), best = null, s = 0; if (q.length < 2) return null;
+    list.forEach(function (x) { var k = key(x), v = k === q ? 3 : q.length > 2 && k.indexOf(q) === 0 ? 2 - k.length / 1000 : q.length > 3 && k.indexOf(q) > 0 ? 1.5 - k.length / 1000 : near(name, x); if (v > s) { s = v; best = x; } });
+    return s >= (min || .65) ? best : null;
+  }
   function yes(s) { return /^(oui|ouais|ok|vas y|envoie|c est bon|yes|d accord|go|exactement|parfait)(\s|$)/.test(flat(clean(s))); }
   function no(s) { return /^(non|annule|laisse|pas|stop|nan)(\s|$)/.test(flat(clean(s))); }
-  root.Brain = { understand: understand, wake: wake, flat: flat, clean: clean, target: target, yes: yes, no: no };
+  root.Brain = { understand: understand, wake: wake, flat: flat, clean: clean, target: target, match: match, yes: yes, no: no };
 })(typeof window === 'undefined' ? module.exports : window);

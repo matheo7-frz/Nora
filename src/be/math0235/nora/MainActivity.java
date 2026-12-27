@@ -41,6 +41,16 @@ public class MainActivity extends Activity {
     });
 
     static MainActivity me; long googleOff;
+    // ---------- module « Nora Messages » (même signature que Nora, installé par câble) ----------
+    static final String LINK = "be.math0235.nora.LINK", MOD = "be.math0235.nora.messages";
+    final LinkedHashMap<String, JSONObject> msgs = new LinkedHashMap<String, JSONObject>();
+    final BroadcastReceiver events = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) {
+        String t = i.getStringExtra("t"), key = i.getStringExtra("key"), say = i.getStringExtra("say");
+        if ("gone".equals(t)) { msgs.remove(key); return; }
+        if ("msg".equals(t)) { msgs.remove(key); msgs.put(key, obj("key", key, "app", i.getStringExtra("app"), "from", i.getStringExtra("from"), "text", i.getStringExtra("text"), "time", i.getLongExtra("time", 0), "canReply", i.getBooleanExtra("canReply", false))); while (msgs.size() > 40) msgs.remove(msgs.keySet().iterator().next()); }
+        if (say != null && pageOk && web != null && ttsOk && (front || always())) { emit("call".equals(t) ? "call" : "message", say); setResultCode(1); }
+    }};
+    void module(Intent i) { sendOrderedBroadcast(i.setAction("be.math0235.nora.CMD").setComponent(new ComponentName(MOD, MOD + ".Cmd")), LINK); }
     /** Page qui continue de vivre quand l'écran est éteint. */
     class KeepWeb extends WebView { KeepWeb(Context c) { super(c); } @Override protected void onWindowVisibilityChanged(int v) { super.onWindowVisibilityChanged(always() ? View.VISIBLE : v); } }
     final Ear ear = new Ear(new Ear.Mic() {
@@ -114,7 +124,7 @@ public class MainActivity extends Activity {
             public void onDone(String id) { if (id.startsWith("end")) emit("spoken", null); }
             public void onError(String id) { if (id.startsWith("end")) emit("spoken", null); }
         });
-        MsgService.ui = this; me = this; loadEar();
+        me = this; registerReceiver(events, new IntentFilter("be.math0235.nora.EVENT"), LINK, null); module(new Intent().putExtra("t", "sync")); loadEar();
         try { wifi = ((android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).createMulticastLock("nora"); wifi.acquire(); } catch (Exception e) {}
         link.start();
         h.post(poll);
@@ -149,7 +159,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); front = true; service(); emit("front", null); checkUpdate(); }
     @Override protected void onPause() { front = false; if (!always()) { stopRec(); mute(false); } emit("back", null); super.onPause(); }
     @Override protected void onDestroy() {
-        MsgService.ui = null; me = null; ear.stop(); stopService(new Intent(this, NoraService.class)); link.stop(); try { wifi.release(); } catch (Exception e) {} h.removeCallbacksAndMessages(null); stopRec(); mute(false);
+        me = null; try { unregisterReceiver(events); } catch (Exception e) {} ear.stop(); stopService(new Intent(this, NoraService.class)); link.stop(); try { wifi.release(); } catch (Exception e) {} h.removeCallbacksAndMessages(null); stopRec(); mute(false);
         if (tts != null) tts.shutdown();
         web.destroy(); sc.destroy(); player.destroy(); web = null; net.shutdownNow(); super.onDestroy();
     }
@@ -256,7 +266,8 @@ public class MainActivity extends Activity {
     static final String FIND = "(function(){var o=[],s={},bad='search you pages tags charts discover popular terms-of-use imprint getstarted company topic community-guidelines transparency-reports feed upload stations settings messages notifications'.split(' '),bad2='sets tracks albums followers following likes reposts popular-tracks comments spotlight'.split(' ');"
         + "document.querySelectorAll('main a[href],#content a[href]').forEach(function(a){if(!/(^|\\.)soundcloud\\.com$/.test(a.hostname))return;var p=a.pathname.split('/').filter(Boolean),t=(a.textContent||a.getAttribute('aria-label')||'').trim();"
         + "if(p.length!=2||!t||bad.indexOf(p[0])>=0||bad2.indexOf(p[1])>=0)return;var k=p.join('/');if(s[k])return;s[k]=1;var li=a.closest('li'),u=li&&li.querySelector('a[href=\"/'+p[0]+'\"]');"
-        + "o.push({url:'https://soundcloud.com/'+k,title:t.slice(0,120),artist:u?u.textContent.trim().slice(0,60):p[0]});});return JSON.stringify(o.slice(0,20));})()";
+        + "o.push({url:'https://soundcloud.com/'+k,title:t.slice(0,120),artist:u?u.textContent.trim().slice(0,60):p[0]});});return JSON.stringify(o.slice(0,90));})()";
+    int same; boolean deep; // les likes : on descend dans la page pour tout charger
     void scLoad(final String url) {
         final int id = ++scTry;
         sc.loadUrl("about:blank");
@@ -265,13 +276,13 @@ public class MainActivity extends Activity {
     void scScan(final int id, final int n, final int before) {
         h.postDelayed(new Runnable() { public void run() {
             if (id != scTry || web == null) return;
-            sc.evaluateJavascript(FIND, new ValueCallback<String>() { public void onReceiveValue(String v) {
+            sc.evaluateJavascript(deep ? "window.scrollTo(0,1e7);" + FIND : FIND, new ValueCallback<String>() { public void onReceiveValue(String v) {
                 if (id != scTry) return;
                 JSONArray a = new JSONArray();
                 try { Object s = new JSONTokener(v).nextValue(); if (s instanceof String) a = new JSONArray((String) s); } catch (Exception e) {}
                 // on attend que la liste arrête de grandir
-                if ((a.length() > 0 && a.length() == before) || n >= 24) { emit("tracks", a); sc.loadUrl("about:blank"); }
-                else scScan(id, n + 1, a.length());
+                if ((a.length() > 0 && a.length() == before && (!deep || ++same > 3)) || a.length() >= 90 || n >= 24) { emit("tracks", a); sc.loadUrl("about:blank"); }
+                else { if (a.length() != before) same = 0; scScan(id, n + 1, a.length()); }
             }});
         }}, 600);
     }
@@ -355,16 +366,6 @@ public class MainActivity extends Activity {
                 for (String id : c.getCameraIdList()) if (Boolean.TRUE.equals(c.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE))) { c.setTorchMode(id, on); return true; }
             } catch (Exception e) {} return false;
         }
-        @JavascriptInterface public String findApp(String name) {
-            String q = plain(name), pk = "", label = ""; if (q.length() < 2) return "";
-            Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-            for (ResolveInfo r : getPackageManager().queryIntentActivities(i, 0)) {
-                String l = r.loadLabel(getPackageManager()).toString(), p = plain(l);
-                if (p.equals(q) || (pk.isEmpty() && p.length() > 2 && p.startsWith(q))) { pk = r.activityInfo.packageName; label = l; if (p.equals(q)) break; }
-            }
-            return pk.isEmpty() ? "" : obj("pkg", pk, "label", label).toString();
-        }
-        String plain(String s) { return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replaceAll("[^A-Za-z0-9]", "").toLowerCase(Locale.ROOT); }
         @JavascriptInterface public void openApp(String pkg) { Intent i = getPackageManager().getLaunchIntentForPackage(pkg); if (i != null) go(i); }
         /** Ouvre l'appli SMS avec le message déjà écrit : c'est toi qui touches Envoyer. */
         @JavascriptInterface public boolean sms(String num, String text) { return go(new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(num))).putExtra("sms_body", text)); }
@@ -391,14 +392,23 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void notifAccess() { go(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
         @JavascriptInterface public void appInfo() { go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
-        @JavascriptInterface public boolean hasMsgs() { try { getPackageManager().getServiceInfo(new ComponentName(MainActivity.this, MsgService.class), 0); return true; } catch (Exception e) { return false; } }
-        @JavascriptInterface public boolean notifOk() { String s = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners"); return s != null && s.contains(getPackageName() + "/"); }
-        @JavascriptInterface public String messages() { return MsgService.all(); }
-        @JavascriptInterface public boolean reply(String key, String text) { return MsgService.reply(MainActivity.this, key, text); }
+        @JavascriptInterface public boolean hasMsgs() { try { getPackageManager().getPackageInfo(MOD, 0); return notifOk(); } catch (Exception e) { return false; } }
+        @JavascriptInterface public void msgSettings(final String j) { ui(new Runnable() { public void run() { try { JSONObject o = new JSONObject(j); Intent i = new Intent().putExtra("t", "settings"); Iterator<String> k = o.keys(); while (k.hasNext()) { String x = k.next(); i.putExtra(x, o.getString(x)); } module(i); } catch (JSONException e) {} } }); }
+        @JavascriptInterface public boolean canBg() { return Settings.canDrawOverlays(MainActivity.this); }
+        @JavascriptInterface public boolean locked() { return ((android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked(); }
+        /** Toutes les applis et tous les jeux du téléphone. */
+        @JavascriptInterface public String apps() {
+            JSONArray a = new JSONArray(); for (ResolveInfo r : getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) a.put(obj("pkg", r.activityInfo.packageName, "label", r.loadLabel(getPackageManager()).toString())); return a.toString();
+        }
+        @JavascriptInterface public boolean notifOk() { String s = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners"); return s != null && s.contains(MOD + "/"); }
+        @JavascriptInterface public String messages() { return new JSONArray(msgs.values()).toString(); }
+        @JavascriptInterface public void reply(final String key, final String text) { ui(new Runnable() { public void run() {
+            sendOrderedBroadcast(new Intent("be.math0235.nora.CMD").setComponent(new ComponentName(MOD, MOD + ".Cmd")).putExtra("t", "reply").putExtra("key", key).putExtra("text", text), LINK, new BroadcastReceiver() { public void onReceive(Context c, Intent i) { emit("replied", getResultCode() == 1 ? "1" : "0"); } }, h, 0, null, null);
+        }}); }
 
         @JavascriptInterface public void scSearch(final String q) { ui(new Runnable() { public void run() {
-            try { scLoad("https://soundcloud.com/search/sounds?q=" + URLEncoder.encode(q, "UTF-8").replace("+", "%20")); } catch (Exception e) {} }}); }
-        @JavascriptInterface public void scLikes(final String user) { if (user.matches("[A-Za-z0-9_-]{1,60}")) ui(new Runnable() { public void run() { scLoad("https://soundcloud.com/" + user + "/likes"); } }); }
+            try { deep = false; scLoad("https://soundcloud.com/search/sounds?q=" + URLEncoder.encode(q, "UTF-8").replace("+", "%20")); } catch (Exception e) {} }}); }
+        @JavascriptInterface public void scLikes(final String user) { if (user.matches("[A-Za-z0-9_-]{1,60}")) ui(new Runnable() { public void run() { deep = true; scLoad("https://soundcloud.com/" + user + "/likes"); } }); }
         @JavascriptInterface public void scLogin() { ui(new Runnable() { public void run() { openLogin(); } }); }
         @JavascriptInterface public boolean scOk() { return scLogged(); }
         @JavascriptInterface public void scPlay(final String url) { ui(new Runnable() { public void run() {

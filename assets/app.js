@@ -10,8 +10,13 @@ var queue = [], qi = -1, badTracks = 0, playT = 0, want = null, reqs = {}, rid =
 function look(s, label) { mode = s; $('state').textContent = label; }
 function sheet() { return document.querySelector('.sheet.on'); }
 
+// messages et appels lus à voix haute
+var news = [];
+function announce(t, call) { if (call) news.unshift(t); else if (news.length < 6) news.push(t); if (!busy || (call && mode !== 'speak')) nextNews(); }
+function nextNews() { if (!news.length) return false; if (sheet()) { N.speak(news.shift()); return true; } if (musicOn) { musicOn = false; resumeAfter = true; N.scCmd('pause'); } waiting = null; say(news.shift()); return true; }
 var EAR = function () { return N.earOk(); }, bg = function () { return EAR() && get('always', '1') === '1'; };
 function idle() {
+  if (nextNews()) return;
   busy = false; waiting = null; clearTimeout(wakeT);
   if (resumeAfter) { resumeAfter = false; musicOn = true; N.stopListen(); N.scCmd('play'); }
   if (musicOn) { if (EAR() && N.micOk() && get('hot', '1') === '1' && (front || bg())) { look('music', 'Musique en cours. Dis « Dis Nora ».'); return N.listen(true); } return look('music', 'Musique en cours. Touche la boule pour me parler.'); }
@@ -50,7 +55,7 @@ window.onNative = function (type, d) {
   if (type === 'link') { if (d.on) { hello(); if (pcWait) { var pq = pcWait; pcWait = null; if (pq.until > Date.now()) setTimeout(function () { N.linkSend(JSON.stringify({ t: 'cmd', c: 'open', a: pq.a })); }, 8000); } } top_(); if (d.on && sheet() && step === 2) nextStep(); return; }
   if (type === 'pcmsg') return pcmsg(d);
   if (type === 'mic') { if (sheet()) nextStep(); else idle(); return; }
-  if (type === 'front') { front = true; top_(); if (!sheet() && !busy) idle(); return; }
+  if (type === 'front') { front = true; MSG = N.hasMsgs(); top_(); if (!sheet() && !busy) idle(); return; }
   if (type === 'always') { if (!busy && !sheet()) idle(); return; }
   if (type === 'wake') { if (mode === 'wake' || mode === 'music') tap(); return; }
   if (type === 'upd') { var ub = $('upd'); ub.hidden = false; ub.textContent = d.err || 'Mettre à jour Nora (' + d.name + ')'; ub.onclick = function () { ub.textContent = 'Je télécharge…'; N.updInstall(); }; return; }
@@ -59,7 +64,8 @@ window.onNative = function (type, d) {
   if (type === 'tracks') return tracks(d);
   if (type === 'player') return player(d.ev);
   if (type === 'wol') return say(d === '1' ? pcWait && pcWait.until > Date.now() ? "J'allume ton PC, et je lance " + pcWait.a + " dès qu'il est prêt." : pick(["J'allume ton PC.", "C'est parti, ton PC démarre."]) : "Je n'ai pas réussi. Vérifie que le téléphone est sur le wifi de la maison.");
-  if (type === 'message') { if (get('announce', '0') === '1' && !busy && !musicOn && front && !sheet()) say('Message de ' + d.from + ' sur ' + d.app + '.'); }
+  if (type === 'message' || type === 'call') return announce(d, type === 'call');
+  if (type === 'replied') return say(d === '1' ? "C'est envoyé." : "Je n'ai pas pu l'envoyer. La notification a disparu.");
 };
 // On n'attend pas que le téléphone décide que tu as fini : dès que la phrase ne bouge plus, on y va.
 var settleT = 0;
@@ -108,9 +114,9 @@ function handle(text) {
     case 'volume': { N.stopListen(); return setTimeout(function () { var v = Math.max(0, Math.min(100, i.to != null ? i.to : N.volume(-1) + i.by)); say('Volume à ' + N.volume(v) + ' pour cent.'); }, 150); }
     case 'likes': if (!get('scUser')) return say("Connecte d'abord ton SoundCloud, dans Nora sur ton PC."); want = 'tes likes'; look('think', 'Je cherche tes likes'); return N.scLikes(get('scUser'));
     case 'play':
-      if (i.app) { var ap = parse(N.findApp(i.app)); if (ap) return openApp(ap); if (pcHas(i.app)) return pcDo('open', i.app); }
+      if (i.app) return launch(i.app, false, function () { play(i.q); }, true);
       return play(i.q);
-    case 'open': { var a = parse(N.findApp(i.app)); if (!a && pcHas(i.app)) return pcDo('open', i.app); return a ? openApp(a) : say("Je ne trouve pas l'appli " + i.app + ' sur ton téléphone.'); }
+    case 'open': return launch(i.app, i.tel, function () { miss(i.app); say("Je ne connais pas " + i.app + '. Ajoute ce nom dans Nora sur ton PC.'); });
     case 'pc': { var mac = get('mac'); return mac ? N.wake(mac) : say("Ouvre d'abord Nora une fois sur ton PC, pour que je le connaisse."); }
     case 'pccmd': return pcDo(i.c, i.a);
     case 'torch': return say(N.torch(i.on) ? (i.on ? "J'allume la lampe." : "J'éteins la lampe.") : "Je n'arrive pas à utiliser la lampe.");
@@ -127,11 +133,22 @@ function handle(text) {
     case 'listclear': set('list', '[]'); return say("J'ai vidé ta liste.");
     case 'messages': return readMsgs(i.app);
     case 'reply': return MSG ? reply(i) : sms(i.to);
-    case 'call': { var ct = person('à ' + i.to); return !ct.msg ? say(noOne(ct.named)) : !front ? say("Pour appeler, déverrouille ton téléphone et ouvre Nora.") : say("J'ouvre l'appel vers " + ct.msg.from + '.', function () { N.dial(ct.msg.key); idle(); }); }
+    case 'call': { var ct = person('à ' + i.to); return !ct.msg ? say(noOne(ct.named)) : !front && (!N.canBg() || N.locked()) ? say("Pour appeler, déverrouille ton téléphone et ouvre Nora.") : say("J'ouvre l'appel vers " + ct.msg.from + '.', function () { N.dial(ct.msg.key); idle(); }); }
     default: return ask(i.text);
   }
 }
-function openApp(a) { if (!front) return say("Pour ouvrir une appli, déverrouille ton téléphone et ouvre Nora."); say("J'ouvre " + a.label + '.', function () { N.openApp(a.pkg); idle(); }); }
+// les noms que tu as appris à Nora sur le PC : « fixera = Flixora »
+function alias(n) { var r = ''; get('alias').split('\n').forEach(function (l) { var i = l.indexOf('='); if (i > 0 && B.match(n, [l.slice(0, i)], .85)) r = l.slice(i + 1).trim() || r; }); return r; }
+function miss(n) { if (N.linkPc()) N.linkSend(JSON.stringify({ t: 'miss', name: n })); }
+function launch(name, tel, none, strict) {
+  var al = alias(name), n = al || name, onPc = /[:\\\/]/.test(al), apps = parse(N.apps()) || [], min = strict && !al ? .75 : .65;
+  var hit = onPc ? null : B.match(n, apps.map(function (a) { return a.label; }), min), g = tel ? null : onPc ? n : B.match(n, parse(get('_games')) || [], min);
+  if (hit && g && B.flat(g) === B.flat(n) && B.flat(hit) !== B.flat(n)) hit = null;
+  if (hit) return openApp(apps.filter(function (a) { return a.label === hit; })[0]);
+  if (g) return pcDo('open', onPc ? name : g);
+  none();
+}
+function openApp(a) { if (!front && (!N.canBg() || N.locked())) return say("Pour ouvrir une appli, déverrouille ton téléphone" + (N.canBg() ? '.' : ' et ouvre Nora.')); say("J'ouvre " + a.label + '.', function () { N.openApp(a.pkg); idle(); }); }
 function human(s) { var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, o = []; if (h) o.push(h + ' heure' + (h > 1 ? 's' : '')); if (m) o.push(m + ' minute' + (m > 1 ? 's' : '')); if (x) o.push(x + ' seconde' + (x > 1 ? 's' : '')); return o.join(' et '); }
 function timer(s, label) {
   var id = setTimeout(function () {
@@ -157,10 +174,9 @@ function weather(i) {
 }
 
 // ---------- lien avec Nora sur PC ----------
-var SHARED = ['voice', 'always', 'announce', 'discordName', 'scUser', 'no', 'contacts', 'geminiKey', 'claudeKey', 'ai', 'city', 'taste', 'rate', 'hot', 'quiet', 'mac'], pcT = 0;
+var SHARED = ['voice', 'always', 'discordName', 'scUser', 'skipSet', 'no', 'contacts', 'alias', 'readMsgs', 'readCalls', 'skipApps', 'dnd', 'geminiKey', 'claudeKey', 'ai', 'city', 'taste', 'rate', 'hot', 'quiet', 'mac'], pcT = 0;
 // les jeux du PC, pour comprendre « lance Fortnite » tout court
 function norm(x) { return B.flat(x).replace(/[^a-z0-9]/g, ''); }
-function pcHas(n) { n = norm(n); return n.length > 2 && (parse(get('_games')) || []).some(function (g) { return norm(g).indexOf(n) === 0; }); }
 var pcWait = null;
 function pcDo(c, a) {
   if (!N.linkPaired()) return say("Relie d'abord ton PC. Le bouton est en haut de l'écran.");
@@ -168,12 +184,13 @@ function pcDo(c, a) {
     if (c !== 'open' || !get('mac')) return say('Ton PC ne répond pas. Vérifie que Nora est ouverte dessus.');
     pcWait = { a: a, until: Date.now() + 300000 }; N.wake(get('mac')); return;
   }
-  N.linkSend(JSON.stringify({ t: 'cmd', c: c, a: a || '' })); clearTimeout(pcT); pcT = setTimeout(function () { pcT = 0; say('Ton PC ne répond pas.'); }, 12000);
+  N.linkSend(JSON.stringify({ t: 'cmd', c: c, a: a || '' })); clearTimeout(pcT); pcT = setTimeout(function () { pcT = 0; say('Ton PC ne répond pas.'); }, 40000);
 }
-function hello() { N.linkSend(JSON.stringify({ t: 'settings', v: shared(), voices: parse(N.voicesFr()) || [], todo: [['Micro', N.micOk()], ['Oreille', EAR()]].filter(function (x) { return !x[1]; }).map(function (x) { return x[0]; }) })); }
+function tellModule() { var o = {}; ['readMsgs', 'readCalls', 'dnd', 'rate', 'voice'].forEach(function (k) { if (get(k)) o[k] = get(k); }); o.skipApps = N.get('skipApps') || (get('skipSet') ? '' : 'discord'); N.msgSettings(JSON.stringify(o)); }
+function hello() { N.linkSend(JSON.stringify({ t: 'settings', v: shared(), voices: parse(N.voicesFr()) || [], module: MSG = N.hasMsgs(), bg: N.canBg(), todo: [['Micro', N.micOk()], ['Oreille', EAR()]].filter(function (x) { return !x[1]; }).map(function (x) { return x[0]; }) })); }
 function shared() { var o = {}; SHARED.forEach(function (k) { o[k] = get(k); }); return o; }
 function pcmsg(d) {
-  if (d.t === 'settings' && d.v) { SHARED.forEach(function (k) { if (typeof d.v[k] === 'string' && d.v[k].length < 4000) set(k, d.v[k]); }); N.linkSend('{"t":"saved"}'); if (!busy && !sheet()) idle(); return; }
+  if (d.t === 'settings' && d.v) { SHARED.forEach(function (k) { if (typeof d.v[k] === 'string' && d.v[k].length < 4000) set(k, d.v[k]); }); N.linkSend('{"t":"saved"}'); tellModule(); if (!busy && !sheet()) idle(); return; }
   if (d.t === 'do') { if (sheet()) return N.linkSend(JSON.stringify({ t: 'said', text: "Termine d'abord l'installation sur le téléphone." })); fromPc = true; return order(String(d.text).slice(0, 500)); }
   if (d.t === 'say') { if (busy || sheet()) return N.speak(String(d.text).slice(0, 200)); return say(String(d.text).slice(0, 200)); }
   if (d.t === 'games') return set('_games', JSON.stringify((d.l || []).slice(0, 400)));
@@ -187,7 +204,7 @@ function play(q) { want = q || get('taste', 'hardcore'); $('nora').textContent =
 function tracks(l) {
   if (!want) return; var q = want; want = null;
   if (!l || !l.length) return say('Je ne trouve rien pour ' + q + ' sur SoundCloud.');
-  queue = l; badTracks = 0; playAt(0);
+  queue = l; if (q === 'tes likes') for (var x = l.length - 1; x > 0; x--) { var y = Math.floor(Math.random() * (x + 1)), z = l[x]; l[x] = l[y]; l[y] = z; } badTracks = 0; playAt(0);
 }
 function playAt(n) { if (queue[n]) echo('Je mets ' + queue[n].title + ', ' + queue[n].artist + '.');
   if (n < 0) n = 0; if (n >= queue.length) { musicOn = false; resumeAfter = false; qi = -1; document.body.classList.remove('music'); N.scCmd('close'); return idle(); }
@@ -207,7 +224,7 @@ function player(ev) {
 // ---------- messages ----------
 function msgs(app) { return (parse(N.messages()) || []).filter(function (m) { return !app || B.flat(m.app + (/messag/i.test(m.app) ? ' sms' : '')).indexOf(app) >= 0; }).sort(function (a, b) { return b.time - a.time; }); }
 function readMsgs(app) {
-  if (!MSG) return say("Dans cette version, je ne peux pas encore lire les messages ni y répondre.");
+  if (!MSG) return say("Installe d'abord le module Messages, depuis Nora sur ton PC.");
   if (!N.notifOk()) return say("Il faut d'abord me donner l'accès aux messages, dans les réglages.");
   var l = msgs(app); if (!l.length) return say("Tu n'as pas de nouveau message.");
   var s = l.slice(0, 5).map(function (m) { return m.from + ', sur ' + m.app + ' : ' + m.text.slice(0, 300); }).join('. ');
@@ -221,11 +238,11 @@ function sms(to) {
   if (!to) return question('À qui ?', function (x) { sms(/^(a|au)\s/.test(B.flat(x)) ? x : 'à ' + x); });
   if (!/^(a|au)\s/.test(B.flat(to))) return say("Dis-moi à qui. Par exemple : envoie un message à maman.");
   var t = person(to); if (!t.msg) return say(noOne(t.named));
-  function go(x) { if (!front) return say("Pour envoyer un message, déverrouille ton téléphone et ouvre Nora."); x = x.charAt(0).toUpperCase() + x.slice(1); say("Ton message pour " + t.msg.from + " est prêt. Touche Envoyer.", function () { N.sms(t.msg.key, x); idle(); }); }
+  function go(x) { if (!front && (!N.canBg() || N.locked())) return say("Pour envoyer un message, déverrouille ton téléphone et ouvre Nora."); x = x.charAt(0).toUpperCase() + x.slice(1); say("Ton message pour " + t.msg.from + " est prêt. Touche Envoyer.", function () { N.sms(t.msg.key, x); idle(); }); }
   t.text ? go(t.text) : question("Qu'est-ce que je lui dis ?", go);
 }
 function reply(i) {
-  if (!MSG) return say("Dans cette version, je ne peux pas encore lire les messages ni y répondre.");
+  if (!MSG) return say("Installe d'abord le module Messages, depuis Nora sur ton PC.");
   if (!N.notifOk()) return say("Il faut d'abord me donner l'accès aux messages, dans les réglages.");
   var all = msgs(''), can = all.filter(function (m) { return m.canReply; });
   if (!can.length) return say(all.length ? "Ces messages-là n'ont pas de bouton pour répondre." : "Je n'ai pas de message auquel répondre. Je peux répondre seulement quand la notification est encore là.");
@@ -238,9 +255,9 @@ function reply(i) {
 function confirm(m, text) {
   text = text.charAt(0).toUpperCase() + text.slice(1);
   question('À ' + m.from + ', sur ' + m.app + ' : « ' + text + ' ». J\'envoie ?', function (a) {
-    if (B.yes(a)) return say(N.reply(m.key, text) ? "C'est envoyé." : "Je n'ai pas pu l'envoyer. La notification a disparu.");
+    if (B.yes(a)) { look('think', "J'envoie"); return N.reply(m.key, text); }
     if (B.no(a)) return say("D'accord, je n'envoie pas.");
-    question("Je n'ai pas compris. Dis oui pour envoyer, ou non.", function (b) { B.yes(b) ? say(N.reply(m.key, text) ? "C'est envoyé." : "Je n'ai pas pu l'envoyer.") : say("D'accord, je n'envoie pas."); });
+    question("Je n'ai pas compris. Dis oui pour envoyer, ou non.", function (b) { B.yes(b) ? N.reply(m.key, text) : say("D'accord, je n'envoie pas."); });
   });
 }
 
@@ -348,4 +365,5 @@ var lastF = 0; (function loop(ms) { requestAnimationFrame(loop); if (!front || s
 cv.onclick = tap; cv.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') tap(); };
 function order(t) { clearTimeout(wakeT); token++; after = null; N.hush(); N.stopListen(); if (musicOn) { musicOn = false; resumeAfter = true; N.scCmd('pause'); } var k = B.wake([t]); handle(k || t); }
 $('ask').onsubmit = function (e) { e.preventDefault(); var t = B.clean($('txt').value); if (!t) return; $('txt').value = ''; $('txt').blur(); order(t); };
+tellModule();
 if (get('setup') === '3') { top_(); idle(); } else nextStep();

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="be.math0235.nora.messages" android:versionCode="1" android:versionName="1.0">
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="28"/>
+  <permission android:name="be.math0235.nora.LINK" android:protectionLevel="signature"/>
+  <uses-permission android:name="be.math0235.nora.LINK"/>
+  <application android:label="Nora Messages" android:icon="@mipmap/icon" android:allowBackup="false">
+    <service android:name=".Listener" android:label="Nora Messages" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+    </service>
+    <receiver android:name=".Cmd" android:exported="true" android:permission="be.math0235.nora.LINK">
+      <intent-filter><action android:name="be.math0235.nora.CMD"/></intent-filter>
+    </receiver>
+  </application>
+</manifest>

@@ -32,7 +32,13 @@ Dis « **Dis Nora** », attends le petit son, puis parle.
 
 Le PC se met à jour tout seul. Sur le téléphone, un bouton « Mettre à jour Nora » apparaît.
 
+## Messages et appels
+
+Le module `Nora-Messages.apk` lit les messages à voix haute et dit qui appelle. Il s'installe par câble depuis Nora sur le PC, page **Messages**.
+
 ## Vie privée
+
+- Les messages lus ne quittent pas le téléphone, sauf si tu demandes à Nora d'inventer une réponse : le message part alors à l'IA.
 
 - « Dis Nora » est reconnu dans le téléphone. Aucun son n'est enregistré.
 - Quand il y a internet, la phrase dite après passe par la reconnaissance vocale du téléphone (Google).

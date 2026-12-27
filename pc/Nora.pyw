@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Nora pour PC : réglages, lien chiffré avec le téléphone, commandes du PC. Fait par math_0235."""
-import ast, base64, ctypes, glob, hashlib, hmac, json, os, queue, re, secrets, socket, struct, subprocess, sys, threading, time, unicodedata, urllib.parse, urllib.request, webbrowser
+import ast, base64, ctypes, difflib, glob, hashlib, hmac, json, os, queue, re, secrets, socket, struct, subprocess, sys, threading, time, unicodedata, urllib.parse, urllib.request, webbrowser, zipfile
 
-CODE, NAME = 10, "2.4"
+CODE, NAME = 11, "2.5"
 LOGO = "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"
 UPDATE = "https://raw.githubusercontent.com/matheo7-frz/Nora/main/dist/"
 DISCORD_ID = "1586851358617636917"
@@ -129,9 +129,10 @@ def push():
 def got(d):
     if d.get("t") == "settings":
         if not cfg.get("todo"): cfg["set"] = {k: v for k, v in d["v"].items() if isinstance(v, str)}; save()
-        cfg["voices"] = d.get("voices") or []; ev.put(("fill", d.get("todo") or []))
+        cfg["voices"] = d.get("voices") or []; ev.put(("mod", (d.get("module"), d.get("bg")))); ev.put(("fill", d.get("todo") or []))
     elif d.get("t") == "saved": cfg.pop("todo", None); save(); ev.put(("note", "C'est envoyé sur ton téléphone."))
     elif d.get("t") == "cmd": ev.put(("cmd", d))
+    elif d.get("t") == "miss": ev.put(("miss", str(d.get("name", ""))[:60]))
     elif d.get("t") == "said": ev.put(("said", str(d.get("text", ""))))
 def my_mac(l):
     """Trouve l'adresse de la carte réseau, pour que Nora puisse allumer le PC."""
@@ -176,7 +177,23 @@ def games():
             o = subprocess.run(["powershell", "-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress"], capture_output=True, timeout=25, creationflags=0x08000000).stdout.decode("utf-8", "ignore")
             for x in json.loads(o): add(x["Name"], "shell:AppsFolder\\" + x["AppID"])
         except Exception: pass
-    return g, known
+    names = known + [v[0] for v in g.values() if v[0] not in known]
+    exe = {}; end = time.time() + 25; bad = re.compile(r"(?i)unins|setup|install|update|crash|helper|redist|report|service|vc_|dxweb|elevat|cefsub|notification|unitycrash|launcherpatcher")
+    skip = {"windows", "$recycle.bin", "winsxs", "node_modules", "temp", "tmp", "common files", "windowsapps", "windows defender", "windows kits", "dotnet", "__pycache__", ".git"}
+    roots = [(d, 3) for d in desk] + [(os.path.join(home, d), 4) for d in ("Downloads", "Documents", "Games", "Jeux")] + [(os.path.join(os.environ.get("LOCALAPPDATA") or "?", "Programs"), 3)] + [(os.environ.get(v) or "?", 4) for v in ("ProgramFiles", "ProgramFiles(x86)")]
+    if WIN: roots += [("%s:\\" % c, 4) for c in "DEFGHIJ" if ctypes.windll.kernel32.GetDriveTypeW("%s:\\" % c) == 3] + [("C:\\" + d, 4) for d in ("Games", "Jeux", "Riot Games", "GOG Games", "XboxGames")]
+    for root, deep in roots + [(d, 4) for d in os.environ.get("EXE_TEST", "").split(";") if d]:
+        base = root.rstrip("\\/").count(os.sep)
+        for d, ds, fs in os.walk(root) if os.path.isdir(root) else []:
+            if time.time() > end or len(exe) > 4000: break
+            if d.rstrip("\\/").count(os.sep) - base >= deep: ds[:] = []
+            ds[:] = [x for x in ds if x.lower() not in skip and not x.startswith(".")]
+            for f in fs:
+                n, x = os.path.splitext(f)
+                if x.lower() in (".exe", ".bat", ".jar", ".pyw") and not bad.search(n):
+                    exe.setdefault(flat(n), (n, os.path.join(d, f)))
+                    if x.lower() == ".exe" and flat(n) in ("game", "launcher", "start", "main", "app"): exe.setdefault(flat(os.path.basename(d)), (os.path.basename(d), os.path.join(d, f)))
+    return g, names, exe
 def steam_libs():
     if not WIN: root = os.environ.get("STEAM_TEST", "")
     else:
@@ -195,20 +212,40 @@ found = [None, 0]
 def catalog(fresh=False):
     if fresh or not found[0] or time.time() - found[1] > 600: found[0], found[1] = games(), time.time()
     return found[0]
-def best(q, names):
+def best(q, names, near=True):
     if q in names: return q
     if len(q) < 3: return None
-    c = [n for n in names if n.startswith(q)] or [n for n in names if q in n]
-    if not c:
-        import difflib
-        c = difflib.get_close_matches(q, names, 1, .8)
-    return min(c, key=len) if c else None
+    c = [n for n in names if n.startswith(q)] or [n for n in names if len(q) > 3 and q in n]
+    if c: return min(c, key=len)
+    if not near: return None
+    s, n = max(((difflib.SequenceMatcher(None, sound(q), sound(n)).ratio(), n) for n in names), default=(0, ""))
+    return n if s >= .75 else None
+def sound(s):
+    """Compare les noms à l'oreille : « fixera » ressemble à « Flixora »."""
+    for a, b in (("ph", "f"), ("qu", "k"), ("ck", "k"), ("c", "k"), ("q", "k"), ("y", "i"), ("z", "s"), ("eau", "o"), ("au", "o"), ("h", "")): s = s.replace(a, b)
+    return re.sub(r"(.)\1", r"\1", s)
+def learned(name):
+    """Les noms appris dans « Noms à reconnaître »."""
+    for l in (cfg["set"].get("alias") or "").splitlines():
+        a, _, b = l.partition("=")
+        if b.strip() and (flat(a) == flat(name) or difflib.SequenceMatcher(None, sound(flat(a)), sound(flat(name))).ratio() >= .88): return b.strip()
+    return ""
 def open_app(name):
     q = flat(name)
     if not q: return "Je n'ai pas compris quoi ouvrir."
-    k = best(q, catalog()[0]) or best(q, catalog(True)[0])
-    if k:
-        n, go = catalog()[0][k]
+    al = learned(name)
+    if al and os.path.exists(al):
+        try: os.startfile(al); return "Je lance %s sur ton PC." % name
+        except OSError: return "Windows n'a pas voulu lancer %s." % name
+    if al: name = al; q = flat(al)
+    hit = None
+    for fresh in (False, True):
+        g, _, exe = catalog(fresh); k = best(q, g, False); e = None if k else best(q, exe, False)
+        hit = g[k] if k else exe[e] if e else None
+        if not hit: k = best(q, g); hit = g[k] if k else None
+        if hit or time.time() - found[1] < 5: break
+    if hit:
+        n, go = hit
         try:
             if go.startswith("shell:"): subprocess.Popen(["explorer.exe", go])
             else: os.startfile(go)
@@ -238,7 +275,7 @@ def act(c, a):
     if c == "media": key({"next": 0xB0, "prev": 0xB1}.get(a, 0xB3)); return "C'est fait."
     return "Je ne sais pas faire ça sur le PC."
 def send_games(l):
-    try: l.send(json.dumps({"t": "games", "l": catalog()[1]}))
+    try: l.send(json.dumps({"t": "games", "l": catalog()[1][:400]}))
     except Exception: pass
 
 def power(what):
@@ -269,6 +306,45 @@ def discord_done(url):
         u = json.loads(http("https://discord.com/api/users/@me", head={"Authorization": "Bearer " + t["access_token"]}))
         cfg["set"]["discordName"] = u.get("global_name") or u["username"]; save(); push(); ev.put(("fill", None)); ev.put(("note", "Discord est connecté : " + cfg["set"]["discordName"]))
     except Exception as e: ev.put(("note", "Discord n'a pas marché (%s)." % str(e)[:80]))
+
+# ---------- module Messages : installation par câble, avec l'outil officiel de Google ----------
+TOOLS = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip"
+def adb(*a, t=90):
+    r = subprocess.run([os.path.join(DIR, "platform-tools", "adb.exe" if WIN else "adb")] + list(a), capture_output=True, timeout=t, creationflags=0x08000000 if WIN else 0)
+    return (r.stdout + r.stderr).decode("utf-8", "ignore").strip()
+def cable():
+    """Installe le module et donne les 3 autorisations annoncées dans la fenêtre. Rien d'autre."""
+    say = lambda t, bad=False: ev.put(("cable", (t, bad)))
+    try:
+        if not os.path.exists(os.path.join(DIR, "platform-tools", "adb.exe" if WIN else "adb")):
+            say("Je télécharge l'outil de Google (une seule fois)…"); z = os.path.join(DIR, "tools.zip"); os.makedirs(DIR, exist_ok=True)
+            with open(z, "wb") as f: f.write(http(TOOLS))
+            with zipfile.ZipFile(z) as f: f.extractall(DIR)
+            os.remove(z)
+        say("Je cherche ton téléphone au bout du câble…"); end = time.time() + 60; told = ""
+        while True:
+            l = [x.split() for x in adb("devices").splitlines()[1:] if len(x.split()) >= 2 and not x.startswith("*")]
+            if any(x[1] == "device" for x in l): break
+            now = "Sur le téléphone, touche Autoriser." if any(x[1] == "unauthorized" for x in l) else "Je ne vois pas le téléphone. Vérifie le câble et le débogage USB."
+            if now != told: say(now); told = now
+            if time.time() > end: return say(now + " Puis réessaie.", True)
+            time.sleep(2)
+        if sum(x[1] == "device" for x in l) > 1: return say("Il y a plusieurs téléphones branchés. Laisse seulement le tien.", True)
+        if "package:" not in adb("shell", "pm", "path", "be.math0235.nora"): return say("Installe d'abord Nora sur le téléphone.", True)
+        say("J'installe le module. Si le téléphone demande, accepte."); v = json.loads(http(UPDATE + "version.json?t=%d" % time.time())); b = http(UPDATE + "Nora-Messages.apk?t=%d" % time.time())
+        if hashlib.sha256(b).hexdigest() != v.get("msgSha"): return say("Le fichier est abîmé ou pas encore en ligne. Réessaie dans quelques minutes.", True)
+        p = os.path.join(DIR, "Nora-Messages.apk")
+        with open(p, "wb") as f: f.write(b)
+        o = adb("install", "-r", p, t=180)
+        if "Success" not in o: return say("Le téléphone a refusé l'installation : " + (o.splitlines() or ["?"])[-1][:140], True)
+        adb("shell", "cmd", "notification", "allow_listener", "be.math0235.nora.messages/be.math0235.nora.messages.Listener")
+        adb("shell", "appops", "set", "be.math0235.nora", "SYSTEM_ALERT_WINDOW", "allow"); adb("shell", "dumpsys", "deviceidle", "whitelist", "+be.math0235.nora")
+        ok = "be.math0235.nora.messages" in adb("shell", "settings", "get", "secure", "enabled_notification_listeners")
+        adb("shell", "am", "start", "-n", "be.math0235.nora/.MainActivity"); say("C'est installé ! Tu peux débrancher, et couper le débogage USB." if ok else "Le module est installé. Il reste à l'activer : téléphone, Paramètres, « Accès aux notifications », Nora Messages.", not ok)
+    except Exception as e: say("Ça a raté (%s)." % str(e)[:120], True)
+    finally:
+        try: adb("kill-server", t=10)
+        except Exception: pass
 
 # ---------- mises à jour automatiques ----------
 def update():
@@ -364,9 +440,9 @@ def main():
     def tab(n):
         for k in pages: tabs[k].config(fg=AMB if k == n else DIM, font=F(11, "bold" if k == n else "normal"))
         pages[n].tkraise()
-    for n in ("Parler", "Réglages", "Ce qu'elle peut faire"):
+    for n in ("Parler", "Réglages", "Applis", "Messages", "Ce qu'elle peut faire"):
         pages[n] = tk.Frame(body, bg=BG); pages[n].grid(row=0, column=0, sticky="nsew")
-        tabs[n] = tk.Button(bar, text=n, command=lambda n=n: tab(n), bg=BG, activebackground=BG, activeforeground=AMB, relief="flat", bd=0, cursor="hand2", highlightthickness=0); tabs[n].pack(side="left", padx=(0, px(20)), pady=px(4))
+        tabs[n] = tk.Button(bar, text=n, command=lambda n=n: tab(n), bg=BG, activebackground=BG, activeforeground=AMB, relief="flat", bd=0, cursor="hand2", highlightthickness=0); tabs[n].pack(side="left", padx=(0, px(8)), pady=px(4))
     talk = pages["Parler"]; tk.Label(talk, text="Écris ce que tu dirais à Nora. C'est ton téléphone qui le fait.", font=F(10), bg=BG, fg=DIM).pack(anchor="w", padx=px(24), pady=(px(12), px(6)))
     tr = tk.Frame(talk, bg=BG); tr.pack(fill="x", padx=px(24)); ask = entry(tr); ask.pack(side="left", fill="x", expand=True, ipady=px(6))
     out = tk.Text(talk, height=11, width=20, font=F(11), bg=CARD, fg=INK, relief="flat", wrap="word", padx=px(14), pady=px(10), highlightthickness=0, state="disabled"); out.tag_config("moi", foreground=DIM); out.tag_config("nora", foreground=INK)
@@ -381,6 +457,24 @@ def main():
     for i, (t, o) in enumerate((("Allumer la lampe", "allume la lampe"), ("Éteindre la lampe", "éteins la lampe"), ("Mettre mes likes", "mets mes likes"), ("Son suivant", "suivante"), ("Stop", "stop"), ("Plus fort", "monte le son"), ("Moins fort", "baisse le son"), ("Batterie", "niveau de batterie"))):
         button(qk, t, lambda o=o: order(o)).grid(row=i // 4, column=i % 4, sticky="ew", padx=(0, px(6)), pady=px(3)); qk.columnconfigure(i % 4, weight=1)
     out.pack(fill="both", expand=True, padx=px(24), pady=(0, px(8)))
+    area = lambda p, h: tk.Text(p, height=h, width=20, font=F(11), bg="#0e0b14", fg=INK, insertbackground=AMB, relief="flat", padx=px(10), pady=px(8), highlightthickness=1, highlightbackground="#352c45", highlightcolor=AMB)
+    hint = lambda p, t, y=12: tk.Label(p, text=t, font=F(10), bg=BG, fg=DIM, wraplength=px(500), justify="left").pack(anchor="w", padx=px(24), pady=(px(y), px(4)))
+    box = lambda p, t, v: tk.Checkbutton(p, text=t, variable=v, font=F(10), bg=BG, fg=INK, selectcolor=CARD, activebackground=BG, activeforeground=INK, relief="flat", highlightthickness=0).pack(anchor="w", padx=px(20))
+    ap = pages["Applis"]; hint(ap, "Nora trouve toute seule les applis et les jeux du téléphone et du PC, .exe compris. Si elle comprend mal un nom, apprends-le ici : ce qu'elle entend = le vrai nom.")
+    hint(ap, "Exemple :  fixera = FLIXORA", 2); al = area(ap, 10); al.pack(fill="x", padx=px(24), pady=(0, px(8)))
+    def browse():
+        from tkinter import filedialog, simpledialog
+        f = filedialog.askopenfilename(parent=r, title="Choisis le programme", filetypes=[("Programmes", "*.exe *.lnk *.url *.bat *.jar *.pyw"), ("Tout", "*.*")])
+        n = f and simpledialog.askstring("Nora", "Comment tu l'appelles à voix haute ?", parent=r, initialvalue=os.path.splitext(os.path.basename(f))[0])
+        if n: al.insert("end", ("" if al.get("1.0", "end").strip() == "" else "\n") + "%s = %s" % (n.replace("=", " "), os.path.normpath(f))); send()
+    button(ap, "Choisir un programme sur ce PC", browse).pack(anchor="w", padx=px(24))
+    ms = pages["Messages"]; mst = tk.Label(ms, text="Module pas encore installé", font=F(12, "bold"), bg=BG, fg=INK); mst.pack(anchor="w", padx=px(24), pady=(px(12), 0))
+    hint(ms, "Pour lire tes messages et annoncer tes appels, il faut un module installé par câble. Sur le téléphone : Paramètres, À propos, touche 7 fois « Numéro de build » (ou « Version »), puis active « Débogage USB » dans les options pour les développeurs. Branche le câble, puis clique.", 4)
+    cb = tk.Label(ms, text="Ça autorise Nora à : lire les notifications, ouvrir une appli quand elle n'est pas à l'écran, et rester active en veille.", font=F(10), bg=BG, fg=DIM, wraplength=px(500), justify="left"); cb.pack(anchor="w", padx=px(24), pady=(0, px(6)))
+    button(ms, "Installer par câble", lambda: threading.Thread(target=cable, daemon=True).start(), True).pack(anchor="w", padx=px(24), pady=(0, px(8)))
+    M = {}
+    for k, t, d in (("readMsgs", "Lire mes messages à voix haute", 1), ("readCalls", "Dire qui m'appelle", 1), ("dnd", "Se taire quand le téléphone est en « Ne pas déranger »", 0)): M[k] = tk.IntVar(value=d); box(ms, t, M[k])
+    hint(ms, "Applis à ne pas lire, séparées par une virgule :", 8); sk = entry(ms); sk.pack(fill="x", padx=px(24), ipady=px(5))
     can = pages["Ce qu'elle peut faire"]; tk.Label(can, text="Décoche ce que tu ne veux pas.", font=F(10), bg=BG, fg=DIM).pack(anchor="w", padx=px(24), pady=(px(12), px(4))); NO = {}
     for k, t in (("torch", "Allumer la lampe torche"), ("apps", "Ouvrir des applis (Facebook, Snap, TikTok…)"), ("music", "Mettre de la musique SoundCloud"), ("msg", "Préparer des SMS et des appels"), ("pc", "Allumer, éteindre et commander ce PC"), ("ai", "Répondre aux questions avec l'IA")):
         NO[k] = tk.IntVar(value=1); tk.Checkbutton(can, text=t, variable=NO[k], font=F(10), bg=BG, fg=INK, selectcolor=CARD, activebackground=BG, activeforeground=INK, relief="flat", highlightthickness=0).pack(anchor="w", padx=px(20))
@@ -434,7 +528,8 @@ def main():
                 if i >= 0: s[k] = w.opts[i][0]
             else: s[k] = w.get().strip()
         for k, v in C.items(): s[k] = str(v.get())
-        s["no"] = ",".join(k for k, v in NO.items() if not v.get()); s["contacts"] = ct.get("1.0", "end").strip()
+        s["no"] = ",".join(k for k, v in NO.items() if not v.get()); s["contacts"] = ct.get("1.0", "end").strip(); s["alias"] = al.get("1.0", "end").strip(); s["skipApps"] = sk.get().strip(); s["skipSet"] = "1"
+        for k, v in M.items(): s[k] = str(v.get())
         cfg["todo"] = True; save()
     def fill():
         s = cfg["set"]; vs = cfg.get("voices") or []; W["voice"].opts = [(v, "Voix %d%s" % (i + 1, " (internet)" if "network" in v else "")) for i, v in enumerate(vs)]; W["voice"]["values"] = [o[1] for o in W["voice"].opts]
@@ -447,6 +542,8 @@ def main():
         for k, v in C.items(): v.set(0 if s.get(k) == "0" else 1)
         no = (s.get("no") or "").split(",")
         for k, v in NO.items(): v.set(0 if k in no else 1)
+        al.delete("1.0", "end"); al.insert("1.0", s.get("alias") or ""); sk.delete(0, "end"); sk.insert(0, s.get("skipApps") if s.get("skipSet") else "Discord")
+        for k, v in M.items(): v.set(int(s.get(k) or ("0" if k == "dnd" else "1")))
         ct.delete("1.0", "end"); ct.insert("1.0", s.get("contacts") or "")
         dn.config(text=s.get("discordName") or "Pas connecté"); sn.config(text=s.get("scUser") or "Pas connecté")
     def say(t, c=AMB): note.config(text=t, fg=c)
@@ -472,6 +569,9 @@ def main():
                     fill()
                     if d: say("À finir sur le téléphone : " + ", ".join(d) + ".")
                 elif k == "said": wrote("nora", d)
+                elif k == "mod": mst.config(text="Module installé, tout est prêt" if d[0] else "Module pas encore installé", fg=MINT if d[0] else INK)
+                elif k == "cable": cb.config(text=d[0], fg=RED if d[1] else AMB)
+                elif k == "miss" and flat(d) not in flat(al.get("1.0", "end")): al.insert("end", ("" if al.get("1.0", "end").strip() == "" else "\n") + d + " = "); say("Je n'ai pas reconnu « %s ». Va dans Applis et écris le vrai nom après le signe =." % d)
                 elif k == "note": say(d)
                 elif k == "bad": say(d, RED)
                 elif k == "show": r.deiconify(); r.lift()

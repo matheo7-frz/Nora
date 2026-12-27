@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="be.math0235.nora" android:versionCode="10" android:versionName="2.4">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="be.math0235.nora" android:versionCode="11" android:versionName="2.5">
   <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="28"/>
+  <permission android:name="be.math0235.nora.LINK" android:protectionLevel="signature"/>
+  <uses-permission android:name="be.math0235.nora.LINK"/>
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
