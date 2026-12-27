@@ -127,7 +127,7 @@ function handle(text, again) {
     case 'mode': return runMode(i.name);
     case 'modeedit': return editMode(i);
     case 'open': return launch(i.app, i.tel, function () { if (!again && i.app.split(' ').length > 2) return ask(text); miss(i.app); say("Je ne connais pas " + i.app + '. Ajoute ce nom dans Nora sur ton PC.'); });
-    case 'pc': { var mac = get('mac'); return mac ? N.wake(mac) : say("Ouvre d'abord Nora une fois sur ton PC, pour que je le connaisse."); }
+    case 'pc': { var mac = get('mac'); if (!N.linkPc() && !N.ip()) return say(NOWIFI); if (N.linkPc()) return say('Ton PC est déjà allumé.'); return mac ? N.wake(mac) : say("Ouvre d'abord Nora une fois sur ton PC, pour que je le connaisse."); }
     case 'pccmd': return pcDo(i.c, i.a);
     case 'torch': return say(N.torch(i.on) ? (i.on ? "J'allume la lampe." : "J'éteins la lampe.") : "Je n'arrive pas à utiliser la lampe.");
     case 'timer': if (!i.sec) return question('Combien de temps ?', function (t) { var d = B.understand('minuteur ' + t); d.sec ? timer(d.sec, '') : say("Je n'ai pas compris la durée."); }); return timer(i.sec, i.label);
@@ -227,11 +227,13 @@ function weather(i) {
 var SHARED = ['voice', 'always', 'discordName', 'scUser', 'skipSet', 'askWhere', 'no', 'contacts', 'alias', 'modes', 'pause', 'readMsgs', 'readCalls', 'skipApps', 'dnd', 'geminiKey', 'claudeKey', 'ai', 'city', 'taste', 'rate', 'hot', 'quiet', 'mac'], pcT = 0;
 // les jeux du PC, pour comprendre « lance Fortnite » tout court
 function norm(x) { return B.flat(x).replace(/[^a-z0-9]/g, ''); }
+var NOWIFI = "Ton téléphone n'est pas sur le wifi. Remets le wifi de la maison, sinon je ne peux pas parler à ton PC.";
 var pcWait = null, pcNone = null;
 function pcDo(c, a, how) {
   if (!how) pcNone = null;
   if (!N.linkPaired()) return say("Relie d'abord ton PC. Le bouton est en haut de l'écran.");
   if (!N.linkPc()) {
+    if (!N.ip()) return say(NOWIFI);
     if ((c !== 'open' && c !== 'scene') || !get('mac')) return say('Ton PC ne répond pas. Vérifie que Nora est ouverte dessus.');
     pcWait = { c: c, a: a, label: c === 'scene' ? 'le mode ' + parse(a).name : a, until: Date.now() + 300000 }; N.wake(get('mac')); return;
   }
