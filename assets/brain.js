@@ -45,6 +45,22 @@
     // reprend le texte d'origine du groupe final de m
     function tail(g) { var i = f.length - m[g].length; return clean(t.slice(i)); }
 
+    // « ouvre-moi », « mets-nous » : on enlève le petit mot
+    m = /^((?:ouvre|lance|mets|allume|cherche|demarre|ferme|trouve|affiche)\s+)(?:moi|nous)\s+/.exec(f); if (m) { t = t.slice(0, m[1].length) + t.slice(m[0].length); f = f.slice(0, m[1].length) + f.slice(m[0].length); }
+    // sites : « ouvre le site lesoir.be », « va sur le soir point be »
+    m = /^(?:ouvre|va\s+sur|vas\s+sur|lance|affiche)\s+(?:le\s+site\s+(?:de\s+|du\s+)?)?(.+?)(\s+sur\s+(?:mon\s+|le\s+)?(?:pc|p c|ordi|ordinateur))?$/.exec(f);
+    if (m) { var nm = m[1].replace(/\s+(?:point|dot)\s+/g, '.').replace(/\s+/g, ''), isSite = /^(?:ouvre|va\s+sur|vas\s+sur|lance|affiche)\s+le\s+site\s/.test(f); if (/^[a-z0-9.]+\.(com|be|fr|net|org|tv|io|eu|gg|lol|app)$/.test(nm)) return { do: 'site', url: nm, pc: !!m[2] }; if (isSite) return { do: 'site', name: clean(t.slice(f.indexOf(m[1], 10), f.indexOf(m[1], 10) + m[1].length)), pc: !!m[2] }; }
+    // chercher dans une appli : « ouvre Netflix et mets Maman j'ai raté l'avion », « mets ce film sur Netflix »
+    var pcEnd = /\s+(?:sur|depuis|dans)\s+(?:mon\s+|le\s+|l\s+)?(?:pc|p c|ordi|ordinateur)(?=$|\s+et\s)/.exec(f), f2 = f, t2 = t, sm;
+    if (pcEnd) { f2 = f.slice(0, pcEnd.index) + f.slice(pcEnd.index + pcEnd[0].length); t2 = t.slice(0, pcEnd.index) + t.slice(pcEnd.index + pcEnd[0].length); }
+    var AP = '(netflix|you ?tube|(?:amazon )?prime(?: video)?|disney(?: plus| ?\\+)?|twitch|kick|tik ?tok|spotify|crunchyroll|google maps|maps|google|play ?store|amazon)', LK = '(?:mets?|mais|cherche|recherche|lance|joue|regarde|trouve|affiche)(?:\\s+moi)?', FL = '(?:(?:le|un|la|une)\\s+(?:film|serie|video|chaine|live|jeu|appli)\\s+(?!d[eu]\\s)|(?:le|un)\\s+film\\s+)?';
+    function found(app, q) { q = clean(q); return q ? { do: 'find', app: key(app).replace(/^amazonprime.*|^prime.*/, 'prime').replace(/^disney.*/, 'disney').replace(/^googlemaps$/, 'maps'), q: q, pc: !!pcEnd } : null; }
+    function cut(g) { return t2.slice(f2.length - g.length); }
+    if ((sm = new RegExp('^(?:ouvre|lance|va\\s+sur|vas\\s+sur|allume|demarre|mets)\\s+(?:sur\\s+)?(?:l\\s+appli\\s+)?' + AP + '\\s+(?:et|puis|et puis)\\s+' + LK + '\\s+' + FL + '(.+)$').exec(f2))) return found(sm[1], cut(sm[2]));
+    if ((sm = new RegExp('^' + LK + '\\s+sur\\s+' + AP + '\\s+' + FL + '(.+)$').exec(f2))) return found(sm[1], cut(sm[2]));
+    if ((sm = new RegExp('^(?:ouvre|' + LK + ')\\s+' + FL + '(.+?)\\s+(?:sur|dans)\\s+' + AP + '$').exec(f2))) { var at = f2.lastIndexOf(sm[1] + f2.slice(f2.indexOf(sm[1], 3) + sm[1].length)); at = f2.indexOf(sm[1], sm[0].length - sm[0].replace(new RegExp('^(?:ouvre|' + LK + ')\\s+' + FL), '').length); return found(sm[2], t2.slice(at, at + sm[1].length)); }
+    if ((sm = /^(?:cherche|recherche)(?:\s+moi)?\s+(.+?)(?:\s+sur\s+internet)?$/.exec(f2))) return found('google', cut(f2.slice(f2.indexOf(sm[1], 7))).replace(/\s+sur\s+internet$/i, ''));
+    if ((sm = /^(?:emmene\s+(?:moi|nous)|itineraire|guide\s+moi|route|navigue)\s+(?:jusqu\s+)?(?:a\s+la|a\s+l|a|au|aux|chez|vers|pour)\s+(.+)$/.exec(f2))) return found('nav', cut(sm[1]));
     var onPc = /\s+(?:sur|depuis|dans|avec|de|du)\s+(?:mon\s+|le\s+|l\s+)?(?:pc|p c|ordi|ordinateur)$/.exec(f);
     if (onPc) {
       var fp = f.slice(0, onPc.index), pw = function (c, a) { return { do: 'pccmd', c: c, a: a || '' }; }, pm;
@@ -116,6 +132,13 @@
     }
     return { do: 'ask', text: clean(raw) };
   }
+  // « ouvre Snap et monte le son » -> deux ordres, seulement si chaque morceau est vraiment un ordre
+  var ALONE = { open: 1, torch: 1, volume: 1, play: 1, likes: 1, pc: 1, pccmd: 1, timer: 1, alarm: 1, time: 1, date: 1, battery: 1, weather: 1, find: 1, site: 1, stop: 1, next: 1, messages: 1, listadd: 1, coin: 1, joke: 1 };
+  function split(raw) {
+    var one = understand(raw); if (one.do === 'reply' || one.do === 'find' || (one.do === 'timer' && one.label)) return [raw];
+    var p = raw.split(/\s*(?:,\s*)?(?:\s(?:et puis|et après|et ensuite|puis|ensuite|et)\s)\s*/i).filter(Boolean); if (p.length < 2 || p.length > 5) return [raw];
+    return p.every(function (x) { var f = flat(clean(x)); return ALONE[understand(x).do] && /^(ouvre|lance|mets|joue|allume|eteins|monte|baisse|coupe|demarre|ferme|lis|ajoute|cherche|dis|donne|stop|arrete|va|verrouille|redemarre|minuteur|reveille|quelle|meteo)/.test(f); }) ? p : [raw];
+  }
   function calc(x, y, o) { var r = /plus|\+/.test(o) ? x + y : /moins/.test(o) ? x - y : /fois|x|mult|\*|×/.test(o) ? x * y : y === 0 ? null : x / y; return r === null ? "On ne peut pas diviser par zéro." : 'Ça fait ' + String(Math.round(r * 1000) / 1000).replace('.', ',') + '.'; }
   // "à Tiziano que j'arrive" + messages reçus -> à qui et quoi
   function target(to, msgs) {
@@ -144,5 +167,5 @@
   }
   function yes(s) { return /^(oui|ouais|ok|vas y|envoie|c est bon|yes|d accord|go|exactement|parfait)(\s|$)/.test(flat(clean(s))); }
   function no(s) { return /^(non|annule|laisse|pas|stop|nan)(\s|$)/.test(flat(clean(s))); }
-  root.Brain = { understand: understand, wake: wake, flat: flat, clean: clean, target: target, match: match, yes: yes, no: no };
+  root.Brain = { understand: understand, wake: wake, flat: flat, clean: clean, target: target, match: match, split: split, yes: yes, no: no };
 })(typeof window === 'undefined' ? module.exports : window);

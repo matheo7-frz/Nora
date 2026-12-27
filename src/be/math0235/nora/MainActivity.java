@@ -369,6 +369,12 @@ public class MainActivity extends Activity {
                 for (String id : c.getCameraIdList()) if (Boolean.TRUE.equals(c.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE))) { c.setTorchMode(id, on); return true; }
             } catch (Exception e) {} return false;
         }
+        /** Ouvre une recherche dans l'appli si elle est installée, sinon dans le navigateur. */
+        @JavascriptInterface public boolean view(String url, String pkg) {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            if (pkg.length() > 0) { i.setPackage(pkg); if (go(i)) return true; i.setPackage(null); }
+            return go(i);
+        }
         @JavascriptInterface public void openApp(String pkg) { Intent i = getPackageManager().getLaunchIntentForPackage(pkg); if (i != null) go(i); }
         /** Ouvre l'appli SMS avec le message déjà écrit : c'est toi qui touches Envoyer. */
         @JavascriptInterface public boolean sms(String num, String text) { return go(new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(num))).putExtra("sms_body", text)); }

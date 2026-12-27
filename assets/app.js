@@ -10,6 +10,7 @@ var queue = [], qi = -1, badTracks = 0, playT = 0, want = null, reqs = {}, rid =
 function look(s, label) { mode = s; $('state').textContent = label; }
 function sheet() { return document.querySelector('.sheet.on'); }
 
+var next_ = [];
 // messages et appels lus à voix haute
 var news = [];
 function announce(t, call) { if (call) news.unshift(t); else if (news.length < 6) news.push(t); if (!busy || (call && mode !== 'speak')) nextNews(); }
@@ -17,6 +18,7 @@ function nextNews() { if (!news.length) return false; if (sheet()) { N.speak(new
 var EAR = function () { return N.earOk(); }, bg = function () { return EAR() && get('always', '1') === '1'; };
 function idle() {
   if (nextNews()) return;
+  if (next_.length) return handle(next_.shift(), true); // la suite de « fais ça et ça »
   busy = false; waiting = null; clearTimeout(wakeT);
   if (resumeAfter) { resumeAfter = false; musicOn = true; N.stopListen(); N.scCmd('play'); }
   if (musicOn) { if (EAR() && N.micOk() && get('hot', '1') === '1' && (front || bg())) { look('music', 'Musique en cours. Dis « Dis Nora ».'); return N.listen(true); } return look('music', 'Musique en cours. Touche la boule pour me parler.'); }
@@ -29,7 +31,7 @@ function again(ms) { clearTimeout(wakeT); wakeT = setTimeout(function () { if (!
 function hear(follow) { clearTimeout(wakeT); busy = true; partial = ''; carry = ''; look(follow ? 'follow' : 'listen', "Je t'écoute"); N.warm(get('ai', 'gemini') === 'claude' ? 'api.anthropic.com' : 'generativelanguage.googleapis.com'); N.listen(false); }
 function tap() {
   if (!N.micOk()) return N.askMic();
-  token++; clearTimeout(spokenT); N.hush(); after = null;
+  token++; clearTimeout(spokenT); N.hush(); after = null; next_ = [];
   if (mode === 'listen' || mode === 'follow') { N.stopListen(); return idle(); }
   if (musicOn) { resumeAfter = true; musicOn = false; N.scCmd('pause'); }
   $('you').textContent = ''; $('nora').textContent = ''; hear(false);
@@ -99,10 +101,11 @@ function parse(s) { try { return JSON.parse(s); } catch (e) { return null; } }
 // ---------- faire ce qui est demandé ----------
 var JOKES = ["Pourquoi les plongeurs plongent toujours en arrière ? Parce que sinon, ils tombent dans le bateau.", "Que fait une fraise sur un cheval ? Tagada, tagada.", "J'ai une blague sur les magasins, mais elle n'a pas supermarché.", "Quel est le comble pour un électricien ? De ne pas être au courant.", "Que dit un escargot sur le dos d'une tortue ? Hiiii !", "C'est l'histoire d'un pingouin qui respire par les fesses. Un jour il s'assoit, et il meurt."];
 // ce que tu peux interdire depuis le PC
-var CAT = { torch: 'torch', open: 'apps', play: 'music', likes: 'music', reply: 'msg', call: 'msg', messages: 'msg', pc: 'pc', pccmd: 'pc', ask: 'ai' };
+var CAT = { torch: 'torch', open: 'apps', find: 'apps', site: 'apps', play: 'music', likes: 'music', reply: 'msg', call: 'msg', messages: 'msg', pc: 'pc', pccmd: 'pc', ask: 'ai' };
 function handle(text, again) {
   busy = true; clearTimeout(wakeT); if (!again) $('you').textContent = text; look('think', 'Je réfléchis');
   if (waiting) { var w = waiting; waiting = null; return w(text); }
+  var parts = B.split(text); if (parts.length > 1) { next_ = parts.slice(1).concat(next_); return handle(parts[0], true); }
   var i = B.understand(text), now = new Date(), cat = CAT[i.do];
   if (cat && (',' + get('no') + ',').indexOf(',' + cat + ',') >= 0) return say("Tu m'as interdit ça, dans Nora sur ton PC.");
   switch (i.do) {
@@ -119,7 +122,9 @@ function handle(text, again) {
     case 'play':
       if (i.app) return launch(i.app, false, function () { play(i.q); }, true);
       return play(i.q);
-    case 'open': return launch(i.app, i.tel, function () { miss(i.app); say("Je ne connais pas " + i.app + '. Ajoute ce nom dans Nora sur ton PC.'); });
+    case 'find': return find(i);
+    case 'site': return site(i);
+    case 'open': return launch(i.app, i.tel, function () { if (!again && i.app.split(' ').length > 2) return ask(text); miss(i.app); say("Je ne connais pas " + i.app + '. Ajoute ce nom dans Nora sur ton PC.'); });
     case 'pc': { var mac = get('mac'); return mac ? N.wake(mac) : say("Ouvre d'abord Nora une fois sur ton PC, pour que je le connaisse."); }
     case 'pccmd': return pcDo(i.c, i.a);
     case 'torch': return say(N.torch(i.on) ? (i.on ? "J'allume la lampe." : "J'éteins la lampe.") : "Je n'arrive pas à utiliser la lampe.");
@@ -149,9 +154,28 @@ function launch(name, tel, none, strict) {
   if (hit && g && B.flat(g) === B.flat(n) && B.flat(hit) !== B.flat(n)) hit = null;
   if (hit) return openApp(apps.filter(function (a) { return a.label === hit; })[0]);
   if (g) return pcDo('open', onPc ? name : g);
+  if (!strict && siteOf(n)) return site({ name: n });
   // pas trouvé ici : on demande au PC de chercher partout, .exe compris, avant d'abandonner
   if (!tel && N.linkPc()) { pcNone = none; return pcDo('open', name, strict ? 'strict' : 'try'); }
   none();
+}
+// recherche directe dans les applis
+var FIND = { netflix: ['Netflix', 'https://www.netflix.com/search?q=', 'com.netflix.mediaclient'], youtube: ['YouTube', 'https://www.youtube.com/results?search_query=', 'com.google.android.youtube'], prime: ['Prime Video', 'https://www.primevideo.com/search?phrase=', 'com.amazon.avod.thirdpartyclient'], disney: ['Disney plus', 'https://www.disneyplus.com/search?q=', 'com.disney.disneyplus'], twitch: ['Twitch', 'https://www.twitch.tv/search?term=', 'tv.twitch.android.app'], kick: ['Kick', 'https://kick.com/search?query=', 'com.kick.mobile'], tiktok: ['TikTok', 'https://www.tiktok.com/search?q=', 'com.zhiliaoapp.musically'], spotify: ['Spotify', 'https://open.spotify.com/search/', 'com.spotify.music'], crunchyroll: ['Crunchyroll', 'https://www.crunchyroll.com/search?q=', 'com.crunchyroll.crunchyroid'], google: ['Google', 'https://www.google.com/search?q=', ''], playstore: ['Play Store', 'https://play.google.com/store/search?c=apps&q=', 'com.android.vending'], amazon: ['Amazon', 'https://www.amazon.com.be/s?k=', ''], maps: ['Maps', 'https://www.google.com/maps/search/?api=1&query=', 'com.google.android.apps.maps'], nav: ['Maps', 'https://www.google.com/maps/dir/?api=1&destination=', 'com.google.android.apps.maps'] };
+// si l'appli n'est pas sur le téléphone, on ouvre le site
+var SITES = { netflix: 'www.netflix.com', youtube: 'www.youtube.com', twitch: 'www.twitch.tv', kick: 'kick.com', tiktok: 'www.tiktok.com', soundcloud: 'soundcloud.com', google: 'www.google.com', gmail: 'mail.google.com', facebook: 'www.facebook.com', instagram: 'www.instagram.com', snapchat: 'web.snapchat.com', discord: 'discord.com/app', github: 'github.com', amazon: 'www.amazon.com.be', disney: 'www.disneyplus.com', disneyplus: 'www.disneyplus.com', primevideo: 'www.primevideo.com', spotify: 'open.spotify.com', whatsapp: 'web.whatsapp.com', twitter: 'x.com', reddit: 'www.reddit.com', wikipedia: 'fr.wikipedia.org', chatgpt: 'chatgpt.com', claude: 'claude.ai', vinted: 'www.vinted.be', ebay: 'www.ebay.be', crunchyroll: 'www.crunchyroll.com', steam: 'store.steampowered.com', epicgames: 'store.epicgames.com', curseforge: 'www.curseforge.com', roblox: 'www.roblox.com' };
+function siteOf(n) { var k = B.match(n, Object.keys(SITES), .8); return k ? 'https://' + SITES[k] : ''; }
+function site(i) {
+  var u = i.url ? 'https://' + i.url : siteOf(i.name) || 'https://www.google.com/search?q=' + encodeURIComponent(i.name), n = i.url || i.name;
+  if (i.pc) return pcDo('site', u);
+  if (!front && (!N.canBg() || N.locked())) return say("Pour ouvrir un site, déverrouille ton téléphone.");
+  say("J'ouvre " + n + '.', function () { N.view(u, ''); idle(); });
+}
+function find(i) {
+  var a = FIND[i.app]; if (!a) return ask('cherche ' + i.q);
+  if (i.pc) return pcDo('find', a[1] + encodeURIComponent(i.q));
+  if (!front && (!N.canBg() || N.locked())) return say("Pour ouvrir " + a[0] + ", déverrouille ton téléphone.");
+  var film = /netflix|prime|disney|crunchyroll/.test(i.app);
+  say(i.app === 'nav' ? "C'est parti pour " + i.q + '.' : 'Je cherche ' + i.q + ' sur ' + a[0] + '.' + (film ? ' Touche-le pour le lancer.' : ''), function () { N.view(a[1] + encodeURIComponent(i.q), a[2]); idle(); });
 }
 function openApp(a) { if (!front && (!N.canBg() || N.locked())) return say("Pour ouvrir une appli, déverrouille ton téléphone" + (N.canBg() ? '.' : " et ouvre Nora. Pour que je puisse le faire tout le temps, touche le bouton en haut de l'écran.")); say("J'ouvre " + a.label + '.', function () { N.openApp(a.pkg); idle(); }); }
 function human(s) { var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, o = []; if (h) o.push(h + ' heure' + (h > 1 ? 's' : '')); if (m) o.push(m + ' minute' + (m > 1 ? 's' : '')); if (x) o.push(x + ' seconde' + (x > 1 ? 's' : '')); return o.join(' et '); }
@@ -287,13 +311,13 @@ function speaker(then) {
 }
 function ask(text) {
   history_.push({ role: 'user', text: text }); history_ = history_.slice(-11); while (history_[0].role !== 'user') history_.shift();
-  var sys = "Tu es Nora, l'assistante vocale personnelle de Matheo. Tu parles français, tu le tutoies, tu es chaleureuse et directe. Ta réponse est lue à voix haute : une ou deux phrases courtes, mots simples, sans liste, sans emoji, sans markdown. Si tu n'es pas sûre ou si l'info a pu changer récemment, dis-le. Tu peux agir sur le téléphone et le PC. Si l'utilisateur demande une action, même mal dite, réponds UNIQUEMENT par une balise [FAIRE: commande], avec une de ces commandes : lis mes messages | lis les messages de NOM | réponds à NOM que TEXTE | envoie un message à NOM que TEXTE | appelle NOM | ouvre APPLI | ouvre APPLI sur mon PC | ferme APPLI sur mon PC | allume mon PC | éteins mon PC | mets mon PC en veille | monte le son de mon PC | mets RECHERCHE | mets mes likes | suivante | stop | volume à 50 | mets un minuteur de 10 minutes | rappelle-moi dans 10 minutes de TEXTE | mets un réveil à 7h30 | météo à VILLE | allume la lampe | éteins la lampe | ajoute TEXTE à ma liste | lis ma liste | niveau de batterie. N'invente jamais un nom ou un texte. Si l'action n'est pas dans cette liste, dis simplement que tu ne sais pas encore la faire. Ne prétends jamais avoir fait quelque chose. Si ce n'est pas une action, réponds normalement. On est le " + new Date().toLocaleString('fr-BE', { dateStyle: 'full', timeStyle: 'short' }) + '.';
+  var sys = "Tu es Nora, l'assistante vocale personnelle de Matheo. Tu parles français, tu le tutoies, tu es chaleureuse et directe. Ta réponse est lue à voix haute : une ou deux phrases courtes, mots simples, sans liste, sans emoji, sans markdown. Si tu n'es pas sûre ou si l'info a pu changer récemment, dis-le. Tu peux agir sur le téléphone et le PC. Si l'utilisateur demande une action, même mal dite, réponds UNIQUEMENT par une balise [FAIRE: commande], ou plusieurs balises à la suite s'il y a plusieurs actions, avec ces commandes : cherche TITRE sur Netflix (ou YouTube, Prime Video, Disney plus, Twitch, Kick, TikTok, Spotify, Google, Amazon, Play Store) | cherche TITRE sur Netflix sur mon PC | emmène-moi à LIEU | lis mes messages | lis les messages de NOM | réponds à NOM que TEXTE | envoie un message à NOM que TEXTE | appelle NOM | ouvre APPLI | ouvre APPLI sur mon PC | ouvre le site NOM | ouvre le site NOM sur mon PC | ferme APPLI sur mon PC | allume mon PC | éteins mon PC | mets mon PC en veille | monte le son de mon PC | mets RECHERCHE | mets mes likes | suivante | stop | volume à 50 | mets un minuteur de 10 minutes | rappelle-moi dans 10 minutes de TEXTE | mets un réveil à 7h30 | météo à VILLE | allume la lampe | éteins la lampe | ajoute TEXTE à ma liste | lis ma liste | niveau de batterie. N'invente jamais un nom ou un texte. Si l'action n'est pas dans cette liste, dis simplement que tu ne sais pas encore la faire. Ne prétends jamais avoir fait quelque chose. Si ce n'est pas une action, réponds normalement. On est le " + new Date().toLocaleString('fr-BE', { dateStyle: 'full', timeStyle: 'short' }) + '.';
   var sp = speaker(function () { if (musicOn || resumeAfter) idle(); else hear(true); });
   ai(history_, sys, function (r, e) {
     if (r) history_.push({ role: 'model', text: r }); else history_.pop();
     if (sp.dead()) return; if (!r) return say(e);
-    var m = /\[FAIRE\s*:\s*([^\]]+)\]/i.exec(r);
-    if (m) { var cmd = m[1].trim(), it = B.understand(cmd); history_.pop(); if (it.do === 'ask') { history_.pop(); return say("Je n'ai pas bien compris. Tu peux le dire autrement ?"); } history_.push({ role: 'model', text: "D'accord." }); return handle(cmd, true); }
+    var all = r.match(/\[FAIRE\s*:\s*[^\]]+\]/gi) || [], cmds = all.map(function (x) { return x.replace(/^\[FAIRE\s*:\s*|\]$/gi, '').trim(); });
+    if (cmds.length) { next_ = cmds.slice(1, 5); var cmd = cmds[0], it = B.understand(cmd); history_.pop(); if (it.do === 'ask') { history_.pop(); return say("Je n'ai pas bien compris. Tu peux le dire autrement ?"); } history_.push({ role: 'model', text: "D'accord." }); return handle(cmd, true); }
     sp.end();
   }, sp.push);
 }
