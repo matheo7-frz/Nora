@@ -1,0 +1,125 @@
+// Comprend ce que l'utilisateur demande. Aucune dépendance au téléphone : testable partout.
+(function (root) {
+  // même longueur que l'original, pour pouvoir y reprendre les noms tels quels
+  function flat(s) { return Array.from(s).map(function (c) { if (c === '’' || c === "'" || c === '-') return ' '; var n = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return n.length === c.length ? n : c.toLowerCase(); }).join(''); }
+  function clean(s) { return (s || '').replace(/\s+/g, ' ').replace(/^[\s,.!?:;]+|[\s,.!?:;]+$/g, ''); }
+  var WAKE = /(?:^|\s)(?:(?:dis|di|dit|dix|ok|hey|he|salut|bonjour|coucou|eh)\s+)?(dinora|dinorah|nora|norah|noura|naura|n aura)(?=$|[\s,.!?])/;
+  var WAKE0 = /^(laura|aura|mora|flora)(?=$|[\s,.!?])/;
+  function wake(alts) {
+    var hit = null;
+    (alts || []).forEach(function (a) {
+      var f = flat(a), m = WAKE.exec(f) || WAKE0.exec(f); if (!m) return;
+      var rest = clean(a.slice(m.index + m[0].length)); if (!rest) { var b = clean(a.slice(0, m.index)); if (b.split(' ').length > 2) rest = b; }
+      if (hit === null) hit = rest;
+    });
+    return hit;
+  }
+  var NUM = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, septante: 70, nonante: 90, cent: 100, demi: .5, midi: 12, minuit: 0 };
+  function num(x) { if (x == null) return NaN; x = String(x).trim().replace(',', '.'); return x in NUM ? NUM[x] : parseFloat(x); }
+  var N = '(\\d+(?:[.,]\\d+)?|' + Object.keys(NUM).join('|') + ')';
+  function duration(f) {
+    var s = 0, ok = false, re = new RegExp('(?:^|\\s)' + N + '\\s*(heures?|h|minutes?|min|secondes?|sec|s)(?=$|[\\s,.])(\\s+et\\s+demie?)?', 'g'), m;
+    if (/demi heure/.test(f)) return 1800; if (/quart d heure/.test(f)) return 900;
+    while ((m = re.exec(f))) { var u = m[2][0] === 'h' ? 3600 : m[2][0] === 'm' ? 60 : 1; s += num(m[1]) * u + (m[3] ? u / 2 : 0); ok = true; }
+    return ok ? Math.round(s) : 0;
+  }
+  var U = { zero: 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16 }, T = { vingt: 20, vingts: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, septante: 70, huitante: 80, nonante: 90 };
+  // "trente cinq" -> 35 : l'écoute hors ligne écrit les nombres en lettres
+  function digits(s) {
+    if (/\d/.test(s)) return s; var w = s.split(/\s+/), out = [], i = 0;
+    while (i < w.length) {
+      var v = 0, k = i, cnt = 0, f;
+      while (k < w.length) { f = flat(w[k]).replace(/ /g, ''); if (f === 'et' && cnt && k + 1 < w.length && (flat(w[k + 1]) in U)) { k++; continue; } if (f in T) { if (T[f] === 20 && v % 100 === 4) v += 76; else if (v % 100 === 0) v += T[f]; else break; } else if (f in U) { if (v % 100 !== 0 && (v % 10 !== 0 || v % 100 < 20) || (v % 10 === 0 && v % 100 === 0 && cnt && v < 100)) break; v += U[f]; } else if (f === 'cent' || f === 'cents') { v = (v || 1) * 100; } else break; cnt++; k++; }
+      if (cnt > 1) { out.push(String(v)); i = k; } else { out.push(w[i]); i++; }
+    }
+    return out.join(' ');
+  }
+  function understand(raw) {
+    raw = digits(raw || ''); var t = clean(raw), f = flat(t), m;
+    m = /^(?:(?:est ce que|dis(?!\s+(?:a|moi)\s)|bon|alors|euh|stp|s il te plait)[\s,]+)*(?:(?:tu peux|peux tu|tu veux bien|je veux que tu|je voudrais que tu|il faut que tu|vas y)\s+)?(?:(?:me|nous|m|dis\s+moi)\s+(?=mettre|dire|lire|donner|lancer|jouer))?/.exec(f);
+    if (m && m[0].length < t.length) { t = t.slice(m[0].length); f = f.slice(m[0].length); }
+    m = /[\s,]+(?:s il te plait|stp|merci)$/.exec(f); if (m) { t = t.slice(0, m.index); f = f.slice(0, m.index); }
+    f = f.replace(/^mettre /, 'mets   ').replace(/^lancer /, 'lance  ').replace(/^jouer /, 'joue  ').replace(/^allumer /, 'allume  ').replace(/^eteindre /, 'eteins   ').replace(/^repondre /, 'reponds  ').replace(/^ouvrir /, 'ouvre  ').replace(/^lire /, 'lis  ').replace(/^ajouter /, 'ajoute  ');
+    function has(r) { m = r.exec(f); return !!m; }
+    // reprend le texte d'origine du groupe final de m
+    function tail(g) { var i = f.length - m[g].length; return clean(t.slice(i)); }
+
+    if (has(/^(stop|arrete|tais toi|silence|chut|pause|mets\s+(la\s+)?(en\s+)?pause|coupe|eteins)(\s+(tout|toi|la|le|en|musique|son|pause|chanson))*$/)) return { do: 'stop' };
+    if (has(/^(reprends?|remets?|continue)(\s+(la musique|le son|la chanson|la lecture))?$/)) return { do: 'resume' };
+    if (has(/(^|\s)(suivante?|prochaine)$|^(passe|change)(\s+(a la|cette|la|de)\s+(suite|musique|chanson))?$|^next$/)) return { do: 'next' };
+    if (has(/(chanson|musique|son|titre) (precedente?|d avant)$|^precedente?$/)) return { do: 'prev' };
+    if (has(/(c est quoi|quelle est|comment s appelle).{0,12}(musique|chanson|son|titre)$/)) return { do: 'nowplaying' };
+    if (has(new RegExp('volume.*?\\s' + N + '|(?:son)\\s+a\\s+' + N))) return { do: 'volume', to: num(m[1] || m[2]) };
+    if (has(/^(monte|augmente|plus fort|mets\s+plus fort)/)) return { do: 'volume', by: 15 };
+    if (has(/^(baisse|diminue|moins fort|mets\s+moins fort)/)) return { do: 'volume', by: -15 };
+
+    if (has(/(allume|demarre|reveille|lance)\s+(mon|le|l|ma|la)\s+(pc|p c|ordi|ordinateur|tour|gaming)(\s|$)/)) return { do: 'pc' };
+    if (has(/^(?:ouvre|lance|mets)\s+(.+?)\s+sur\s+(?:mon|le|l)\s+(?:pc|p c|ordi|ordinateur)$/)) { var pa = f.indexOf(m[1], 4); return { do: 'pccmd', c: 'open', a: clean(t.slice(pa, pa + m[1].length)) }; }
+    if (has(/(eteins|arrete|redemarre|verrouille|mets)\s+(?:mon|le|l)\s+(?:pc|p c|ordi|ordinateur)(\s+en veille)?/)) return m[2] ? { do: 'pccmd', c: 'sleep' } : m[1] === 'mets' ? { do: 'ask', text: clean(raw) } : { do: 'pccmd', c: { eteins: 'off', arrete: 'off', redemarre: 'restart', verrouille: 'lock' }[m[1]] };
+    if (has(/^(allume|mets|eteins|coupe|arrete)\s+(la\s+|le\s+|ma\s+)?(lampe|torche|lumiere|flash)/)) return { do: 'torch', on: /^(allume|mets)/.test(f) };
+
+    if (has(/rappelle\s+moi\s+(?:dans\s+(.+?)\s+)?(?:de|d|qu|que)\s+(.+)$/)) { var d0 = duration(f); if (d0) { var what = tail(2), k = flat(what).search(/\s+dans\s+\S+\s*(heure|minute|seconde|h|min)/); if (k > 0) what = what.slice(0, k); return { do: 'timer', sec: d0, label: clean(what) }; } }
+    if (/(minuteur|timer|chrono|compte a rebours)/.test(f)) { if (/^(arrete|annule|stop|supprime)/.test(f)) return { do: 'timeroff' }; return { do: 'timer', sec: duration(f) }; }
+    if (/(reveil|alarme|reveille\s+moi)/.test(f)) {
+      if (has(new RegExp('(?:^|\\s)' + N + '\\s*(?:h|heures?|:)?\\s*(\\d{1,2}|et demie?|et quart|moins le quart)?(?:\\s+(du matin|du soir|de l apres midi))?\\s*$')) || has(new RegExp('a\\s+' + N + '\\s*(?:h|heures?|:)?\\s*(\\d{1,2}|et demie?|et quart|moins le quart)?'))) {
+        var hh = num(m[1]), mm = !m[2] ? 0 : /demi/.test(m[2]) ? 30 : /et quart/.test(m[2]) ? 15 : /moins/.test(m[2]) ? 45 : +m[2];
+        if (m[2] && /moins/.test(m[2])) hh--; if (/du soir|apres midi/.test(f) && hh < 12) hh += 12;
+        if (hh >= 0 && hh < 24 && mm < 60) return { do: 'alarm', h: hh, m: mm };
+      }
+      if (/^(mets|programme|regle|reveille)/.test(f)) return { do: 'alarm' };
+    }
+
+    if (has(/^(?:reponds|dis|ecris|envoie)(?:\s+(?:un message|lui))?\s+(?:a ma place|toi meme|toute seule)(?:\s+(?:a|au|sur)\s+(.+))?$/)) return { do: 'reply', to: m[1] ? tail(1) : '', auto: true };
+    if (has(/^(?:reponds|ecris|envoie|envoyer|ecrire)(?:\s+(?:un\s+)?(?:message|sms|texto))?(?:\s+(.+))?$/)) return { do: 'reply', to: m[1] ? tail(1) : '' };
+    if (has(/^dis\s+(a\s+.+?\s+(?:que|qu)\s+.+)$/)) return { do: 'reply', to: tail(1) };
+    if (has(/(^lis|messages?\s*\?*$|notifications?$)/) && /message|notif|discord|tiktok|sms|whatsapp|snap/.test(f)) { m = /(discord|tiktok|sms|whatsapp|snap|insta)/.exec(f); return { do: 'messages', app: m ? m[1] : '' }; }
+
+    if (/quelle heure|l heure qu il est|^(dis\s+)?(moi\s+)?l heure$|donne\s+(moi\s+)?l heure/.test(f) && !/ a (new|tokyo|londres|los)/.test(f)) return { do: 'time' };
+    if (/quel(le)? (jour|date)|on est (le combien|quel)|la date/.test(f) && f.length < 45) return { do: 'date' };
+    if (/meteo|quel temps|va t il pleuvoir|il va pleuvoir|quelle temperature|il fait combien/.test(f)) { m = /\s(?:a|au|en)\s+(?!demain|aujourd)([^?]+?)(\s+(?:demain|aujourd hui|ce soir))?$/.exec(f); var city = ''; if (m) { var st = m.index + m[0].indexOf(m[1]); city = clean(t.slice(st, st + m[1].length)); } return { do: 'weather', day: /demain/.test(f) ? 1 : 0, city: city }; }
+    if (/batterie/.test(f)) return { do: 'battery' };
+    if (/pile ou face/.test(f)) return { do: 'coin' };
+    if (/lance (un|le|les|deux)\s+des?$/.test(f)) return { do: 'dice' };
+    if (/blague|fais\s+(moi\s+)?rire/.test(f)) return { do: 'joke' };
+    if (has(/^ajoute\s+(.+?)\s+(?:a|sur|dans)\s+(?:la|ma)\s+liste/)) { var a0 = f.indexOf(m[1], 6); return { do: 'listadd', item: clean(t.slice(a0, a0 + m[1].length)) }; }
+    if (/^(vide|efface|supprime).*liste/.test(f)) return { do: 'listclear' };
+    if (/(lis|dis|c est quoi|qu est ce qu|montre).*liste/.test(f)) return { do: 'list' };
+    if (has(new RegExp('(?:combien (?:font|fait|ca fait)|calcule|ca fait combien)\\s+' + N + '\\s*(plus|\\+|moins|fois|x|multiplie par|\\*|×|divise par|sur|/)\\s*' + N + '$'))) {
+      var x = num(m[1]), y = num(m[3]), o = m[2]; return { do: 'say', text: calc(x, y, o) };
+    }
+    if (/^(qui es tu|tu es qui|t es qui|comment tu t appelles|c est quoi ton nom)/.test(f)) return { do: 'say', text: "Je suis Nora, ton assistante. C'est math 02 35 qui m'a faite." };
+    if (/^(tu sais faire quoi|qu est ce que tu sais faire|aide|que sais tu faire)/.test(f)) return { do: 'help' };
+
+    if (has(/^(?:appelle|telephone|appeler|telephoner)\s+(?:a\s+)?(.+)$/)) return { do: 'call', to: tail(1) };
+    if (has(/^(?:mets?|joue|lance|balance)\s+(?:moi\s+|nous\s+)?mes\s+(?:likes?|sons|musiques|favoris|sons likes)/)) return { do: 'likes' };
+    if (has(/^(?:ouvre|allume|demarre|va\s+sur|aller\s+sur|vas\s+sur)\s+(?:moi\s+)?(?:l\s+appli(?:cation)?\s+)?(.+)$/)) return { do: 'open', app: tail(1) };
+    if (has(/^(mets?|mais|met|joue|lance|balance|passe|ecouter|je veux ecouter|j ai envie d ecouter)\s+(?:moi\s+|nous\s+)?(.+)$/)) {
+      var verb = m[1], q = m[2], w = /^(?:(?:de la|du|une?|la|le|les|des)\s+)?(?:musiques?|sons?|chansons?|titres?|morceaux?)(?:\s+(?:de la|de l|de|du|d|qui s appelle|des))?(?:\s+|$)|^(?:du|de la|de l)\s+/.exec(q);
+      q = clean(t.slice(f.length - q.length + (w ? w[0].length : 0))).replace(/\s+(?:sur|avec|dans)\s+(?:sound\s?cloud|spotify)$/i, '');
+      if (/^(sur\s+)?(sound\s?cloud|spotify)$/i.test(q)) q = '';
+      if (verb === 'mais' && f.length > 45) return { do: 'ask', text: clean(raw) };
+      return { do: 'play', q: q, app: verb === 'lance' && !w ? q : '' };
+    }
+    return { do: 'ask', text: clean(raw) };
+  }
+  function calc(x, y, o) { var r = /plus|\+/.test(o) ? x + y : /moins/.test(o) ? x - y : /fois|x|mult|\*|×/.test(o) ? x * y : y === 0 ? null : x / y; return r === null ? "On ne peut pas diviser par zéro." : 'Ça fait ' + String(Math.round(r * 1000) / 1000).replace('.', ',') + '.'; }
+  // "à Tiziano que j'arrive" + messages reçus -> à qui et quoi
+  function target(to, msgs) {
+    var t = clean(to), f = flat(t), list = msgs.slice().sort(function (a, b) { return b.time - a.time; }), m, best = null, len = 0;
+    m = /^(?:a|au|sur)\s+/.exec(f); var off = m ? m[0].length : 0;
+    function body(i) { var r = t.slice(i), g = /^\s*(?:(?:sur|dans)\s+\S+\s*)?(?:(?:pour\s+(?:lui\s+)?dire\s+)?(?:(?:que|qu)\s+|de\s+|:|,)?)?\s*/.exec(flat(r)); return clean(r.slice(g ? g[0].length : 0)); }
+    if ((m = /^(?:au\s+)?(?:dernier(?:\s+message)?|sur\s+(\S+)|lui)(?=\s|$)/.exec(f))) {
+      var ap = m[1]; best = list.filter(function (x) { return !ap || flat(x.app).replace(/\s/g, '').indexOf(ap) >= 0; })[0];
+      return { msg: best || null, text: body(m[0].length), named: ap || '' };
+    }
+    if (!off) return { msg: list[0] || null, text: body(0), named: '' };
+    list.forEach(function (x) {
+      var n = flat(x.from).replace(/[^a-z0-9 ]/g, ' ').trim(), opts = [n, n.split(/\s+/)[0]];
+      opts.forEach(function (o) { if (o.length > 1 && o.length > len && f.substr(off, o.length) === o && !/[a-z0-9]/.test(f[off + o.length] || ' ')) { best = x; len = o.length; } });
+    });
+    return { msg: best, text: best ? body(off + len) : '', named: clean(t.slice(off).split(/\s+(?:que|qu')/)[0]) };
+  }
+  function yes(s) { return /^(oui|ouais|ok|vas y|envoie|c est bon|yes|d accord|go|exactement|parfait)(\s|$)/.test(flat(clean(s))); }
+  function no(s) { return /^(non|annule|laisse|pas|stop|nan)(\s|$)/.test(flat(clean(s))); }
+  root.Brain = { understand: understand, wake: wake, flat: flat, clean: clean, target: target, yes: yes, no: no };
+})(typeof window === 'undefined' ? module.exports : window);

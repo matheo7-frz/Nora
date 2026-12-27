@@ -1,0 +1,10 @@
+*.keystore
+out/
+test/x/
+test/*.png
+test/*.py
+/Nora.apk
+__pycache__/
+*.zip
+CLE_PRIVEE.txt
+*.idsig

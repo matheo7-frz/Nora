@@ -1,0 +1,412 @@
+# -*- coding: utf-8 -*-
+"""Nora pour PC : réglages, lien chiffré avec le téléphone, commandes du PC. Fait par math_0235."""
+import ast, base64, ctypes, glob, hashlib, hmac, json, os, queue, re, secrets, socket, struct, subprocess, sys, threading, time, unicodedata, urllib.parse, urllib.request, webbrowser
+
+CODE, NAME = 8, "2.2"
+UPDATE = "https://raw.githubusercontent.com/matheo7-frz/Nora/main/dist/"
+DISCORD_ID = "1586851358617636917"
+REDIRECT = "discord-%s:/authorize/callback" % DISCORD_ID
+WIN = os.name == "nt"
+DIR = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~/.config"), "Nora")
+FILE = os.path.join(DIR, "nora.dat")
+PORT, FIND, SOLO = 47630, 47631, 47632
+UA = {"User-Agent": "Nora (app perso, 2.0)"}
+
+# ---------- sauvegarde, protégée par ta session Windows ----------
+class Blob(ctypes.Structure):
+    _fields_ = [("n", ctypes.c_uint32), ("p", ctypes.POINTER(ctypes.c_char))]
+def dpapi(data, lock):
+    if not WIN: return data
+    buf = ctypes.create_string_buffer(data, len(data)); a, b = Blob(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char))), Blob()
+    f = ctypes.windll.crypt32.CryptProtectData if lock else ctypes.windll.crypt32.CryptUnprotectData
+    if not f(ctypes.byref(a), None, None, None, None, 1, ctypes.byref(b)): raise OSError("protection")
+    out = ctypes.string_at(b.p, b.n); ctypes.windll.kernel32.LocalFree(ctypes.cast(b.p, ctypes.c_void_p)); return out
+def load():
+    try: return json.loads(dpapi(open(FILE, "rb").read(), False).decode())
+    except Exception: return {}
+def save():
+    os.makedirs(DIR, exist_ok=True)
+    with open(FILE + ".tmp", "wb") as f: f.write(dpapi(json.dumps(cfg).encode(), True))
+    os.replace(FILE + ".tmp", FILE)
+cfg = load(); cfg.setdefault("set", {})
+
+# ---------- lien chiffré avec le téléphone ----------
+def mac(k, *d):
+    h = hmac.new(k, digestmod=hashlib.sha256)
+    for x in d: h.update(x)
+    return h.digest()
+def num(n): return struct.pack(">Q", n)
+def mix(k, c, d): return bytes(a ^ b for i in range(0, len(d), 32) for a, b in zip(d[i:i + 32], mac(k, num(c), num(i // 32))))
+
+class Refused(Exception): pass
+class Link:
+    def __init__(self, ip, code=None):
+        self.lock = threading.Lock(); self.s = socket.create_connection((ip, PORT), 5); self.s.settimeout(20); self.f = self.s.makefile("rb")
+        hello = self.line().split()
+        if hello[0] != "NORA1": raise Refused("ce n'est pas Nora")
+        salt, nonce = bytes.fromhex(hello[1]), secrets.token_bytes(16)
+        base = hashlib.pbkdf2_hmac("sha256", code.encode(), salt, 60000) if code else bytes.fromhex(cfg["key"])
+        m = mac(base, salt, nonce); self.s.sendall(("%s %s %s\n" % ("pair" if code else "key", nonce.hex(), mac(m, b"pc").hex())).encode())
+        r = self.line().split()
+        if r[0] == "ferme": raise Refused("Sur le téléphone, ouvre Nora et touche Relier le PC, en haut.")
+        if r[0] != "ok" or not hmac.compare_digest(r[1], mac(m, b"tel").hex()): raise Refused("Le code n'est pas bon." if code else "relier")
+        self.ie, self.im, self.oe, self.om = (mac(m, x) for x in (b"te", b"tm", b"pe", b"pm")); self.ic = self.oc = 0
+        self.send(socket.gethostname()[:40] or "PC")
+        if code:
+            k = self.read()
+            if not k.startswith("key "): raise Refused("réponse inattendue")
+            cfg["key"] = k[4:]; cfg["ip"] = ip; save(); self.send("saved")
+        cfg["ip"] = ip; self.ip = ip
+    def line(self):
+        l = self.f.readline(400000)
+        if not l.endswith(b"\n"): raise ConnectionError("coupé")
+        return l.decode().strip()
+    def send(self, t):
+        with self.lock:
+            ct = mix(self.oe, self.oc, t.encode()); self.s.sendall((ct.hex() + " " + mac(self.om, num(self.oc), ct).hex() + "\n").encode()); self.oc += 1
+    def read(self):
+        a, b = self.line().split(" "); ct = bytes.fromhex(a)
+        if not hmac.compare_digest(mac(self.im, num(self.ic), ct), bytes.fromhex(b)): raise ConnectionError("sceau")
+        t = mix(self.ie, self.ic, ct).decode(); self.ic += 1; return t
+    def close(self):
+        try: self.s.shutdown(2)
+        except OSError: pass
+        self.s.close()
+
+def find():
+    """Cherche le téléphone sur le réseau de la maison."""
+    out = [cfg["ip"]] if cfg.get("ip") else []
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1); s.settimeout(.4)
+    to = {"255.255.255.255"}
+    try:
+        for a in socket.gethostbyname_ex(socket.gethostname())[2]:
+            if not a.startswith("127."): to.add(a.rsplit(".", 1)[0] + ".255")
+    except OSError: pass
+    for _ in range(3):
+        for a in to:
+            try: s.sendto(b"NORA?", (a, FIND))
+            except OSError: pass
+        try:
+            while True:
+                d, w = s.recvfrom(64)
+                if d == b"NORA!" and w[0] not in out: out.insert(0, w[0])
+        except OSError: pass
+        if len(out) > 1 or (out and not cfg.get("ip")): break
+    s.close(); return out
+
+ev = queue.Queue(); link = None; wake_loop = threading.Event()
+def loop():
+    global link
+    while True:
+        if not cfg.get("key"): ev.put(("state", "new")); wake_loop.wait(); wake_loop.clear(); continue
+        for ip in find():
+            try:
+                l = Link(ip); link = l; ev.put(("state", "on")); my_mac(l)
+                if cfg.get("todo"): push()
+                threading.Thread(target=ping, args=(l,), daemon=True).start(); l.s.settimeout(50)
+                while True:
+                    t = l.read()
+                    if t != "pong": got(json.loads(t))
+            except Refused as e:
+                if str(e) == "relier": cfg.pop("key", None); save(); break
+            except Exception: pass
+            finally:
+                if link: link.close()
+                link = None
+        ev.put(("state", "off")); wake_loop.wait(4); wake_loop.clear()
+def ping(l):
+    while link is l:
+        try: l.send("ping")
+        except Exception: l.close(); return
+        time.sleep(12)
+def tell(o):
+    try: link.send(json.dumps(o)); return True
+    except Exception: return False
+def push():
+    if tell({"t": "settings", "v": cfg["set"]}): return True
+    cfg["todo"] = True; save(); return False
+def got(d):
+    if d.get("t") == "settings":
+        if not cfg.get("todo"): cfg["set"] = {k: v for k, v in d["v"].items() if isinstance(v, str)}; save()
+        cfg["voices"] = d.get("voices") or []; ev.put(("fill", d.get("todo") or []))
+    elif d.get("t") == "saved": cfg.pop("todo", None); save(); ev.put(("note", "C'est envoyé sur ton téléphone."))
+    elif d.get("t") == "cmd": ev.put(("cmd", d))
+    elif d.get("t") == "said": ev.put(("said", str(d.get("text", ""))))
+def my_mac(l):
+    """Trouve l'adresse de la carte réseau, pour que Nora puisse allumer le PC."""
+    if not WIN: return
+    try:
+        ip = struct.unpack("<L", socket.inet_aton(l.s.getsockname()[0]))[0]; b = (ctypes.c_ubyte * 6)(); n = ctypes.c_ulong(6)
+        if ctypes.windll.iphlpapi.SendARP(ip, 0, ctypes.byref(b), ctypes.byref(n)) == 0 and any(b):
+            m = "-".join("%02X" % x for x in b)
+            if cfg["set"].get("mac") != m: cfg["set"]["mac"] = m; save(); tell({"t": "settings", "v": {"mac": m}})
+    except Exception: pass
+
+# ---------- ce que Nora fait sur le PC ----------
+def flat(s): return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFD", s.lower()))
+SITES = {"youtube": "https://www.youtube.com", "twitch": "https://www.twitch.tv", "kick": "https://kick.com", "tiktok": "https://www.tiktok.com", "soundcloud": "https://soundcloud.com", "google": "https://www.google.com", "github": "https://github.com", "gmail": "https://mail.google.com", "netflix": "https://www.netflix.com", "instagram": "https://www.instagram.com"}
+def open_app(name):
+    q = flat(name); best = None
+    if not q: return "Je n'ai pas compris quoi ouvrir."
+    for base in (os.environ.get("APPDATA", ""), os.environ.get("PROGRAMDATA", "")):
+        for p in glob.glob(os.path.join(base, "Microsoft", "Windows", "Start Menu", "Programs", "**", "*.*"), recursive=True) if base else []:
+            if not p.lower().endswith((".lnk", ".url")): continue
+            n = flat(os.path.splitext(os.path.basename(p))[0])
+            if n == q: best = p; break
+            if len(q) > 2 and n.startswith(q) and (not best or len(p) < len(best)): best = p
+    if best: os.startfile(best); return "J'ouvre %s sur ton PC." % name
+    if q in SITES: webbrowser.open(SITES[q]); return "J'ouvre %s sur ton PC." % name
+    return "Je ne trouve pas %s sur ton PC." % name
+def power(what):
+    if what == "lock": ctypes.windll.user32.LockWorkStation()
+    elif what == "sleep": ctypes.windll.powrprof.SetSuspendState(0, 0, 0)
+    else: subprocess.Popen(["shutdown", "/r" if what == "restart" else "/s", "/t", "0"], creationflags=0x08000000)
+
+# ---------- Discord : un bouton, dans le navigateur où tu es déjà connecté ----------
+oauth = {}
+def pythonw():
+    p = os.path.join(os.path.dirname(sys.executable), "pythonw.exe"); return p if os.path.exists(p) else sys.executable
+def discord_start():
+    if WIN:
+        import winreg
+        root = r"Software\Classes\discord-" + DISCORD_ID
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, root) as k: winreg.SetValueEx(k, "", 0, 1, "URL:Nora"); winreg.SetValueEx(k, "URL Protocol", 0, 1, "")
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, root + r"\shell\open\command") as k: winreg.SetValueEx(k, "", 0, 1, '"%s" "%s" "%%1"' % (pythonw(), os.path.abspath(__file__)))
+    oauth["v"], oauth["state"] = secrets.token_urlsafe(48), secrets.token_urlsafe(16)
+    ch = base64.urlsafe_b64encode(hashlib.sha256(oauth["v"].encode()).digest()).rstrip(b"=").decode()
+    webbrowser.open("https://discord.com/oauth2/authorize?" + urllib.parse.urlencode({"client_id": DISCORD_ID, "response_type": "code", "redirect_uri": REDIRECT, "scope": "identify", "state": oauth["state"], "code_challenge": ch, "code_challenge_method": "S256"}))
+def http(url, data=None, head=None):
+    return urllib.request.urlopen(urllib.request.Request(url, urllib.parse.urlencode(data).encode() if data else None, dict(UA, **(head or {}))), timeout=20).read()
+def discord_done(url):
+    try:
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+        if not oauth.get("state") or q.get("state") != oauth.pop("state") or "code" not in q: raise ValueError(q.get("error", "réessaie"))
+        t = json.loads(http("https://discord.com/api/oauth2/token", {"client_id": DISCORD_ID, "grant_type": "authorization_code", "code": q["code"], "redirect_uri": REDIRECT, "code_verifier": oauth["v"]}))
+        u = json.loads(http("https://discord.com/api/users/@me", head={"Authorization": "Bearer " + t["access_token"]}))
+        cfg["set"]["discordName"] = u.get("global_name") or u["username"]; save(); push(); ev.put(("fill", None)); ev.put(("note", "Discord est connecté : " + cfg["set"]["discordName"]))
+    except Exception as e: ev.put(("note", "Discord n'a pas marché (%s)." % str(e)[:80]))
+
+# ---------- mises à jour automatiques ----------
+def update():
+    while True:
+        try:
+            v = json.loads(http(UPDATE + "version.json?t=%d" % time.time()))
+            if v["code"] > CODE:
+                b = http(UPDATE + "Nora.pyw?t=%d" % time.time())
+                if hashlib.sha256(b).hexdigest() == v["pcSha"]:
+                    ast.parse(b.decode("utf-8")); me = os.path.abspath(__file__)
+                    with open(me + ".new", "wb") as f: f.write(b)
+                    os.replace(me + ".new", me); ev.put(("restart", v["name"])); return
+        except Exception: pass
+        time.sleep(6 * 3600)
+
+# ---------- SoundCloud : ton profil suffit, pas besoin de mot de passe ----------
+def sc_name(t):
+    m = re.search(r"soundcloud\.com/([A-Za-z0-9_-]{2,60})/?(?:[?#].*)?$", t.strip()) or re.fullmatch(r"@?([A-Za-z0-9_-]{2,60})", t.strip())
+    return m.group(1) if m and m.group(1).lower() not in ("you", "discover", "feed", "search", "signin", "upload", "stream", "settings", "messages", "pages", "charts") else ""
+def sc_check(n):
+    try:
+        t = re.search(r'property="og:title" content="([^"]+)"', http("https://soundcloud.com/" + n, head={"User-Agent": "Mozilla/5.0"}).decode("utf-8", "ignore"))
+        cfg["set"]["scUser"] = n; save(); push(); ev.put(("fill", None)); ev.put(("note", "SoundCloud est connecté : " + (t.group(1) if t else n)))
+    except Exception: ev.put(("bad", "Je ne trouve pas le profil SoundCloud « %s »." % n))
+
+def solo():
+    """Une seule Nora à la fois. Une deuxième passe son message à la première."""
+    url = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith("discord-") else "show"
+    s = socket.socket()
+    for _ in range(8 if "--again" in sys.argv else 1):
+        try: s.bind(("127.0.0.1", SOLO)); break
+        except OSError:
+            if "--again" in sys.argv: time.sleep(.5)
+    else:
+        try:
+            with socket.create_connection(("127.0.0.1", SOLO), 3) as c: c.sendall(url.encode())
+        except OSError: pass
+        return None
+    s.listen(4)
+    def serve():
+        while True:
+            c, _ = s.accept()
+            try: c.settimeout(3); m = c.recv(4000).decode("utf-8", "ignore")
+            except OSError: m = ""
+            c.close(); ev.put(("show", None))
+            if m.startswith("discord-"): threading.Thread(target=discord_done, args=(m,), daemon=True).start()
+    threading.Thread(target=serve, daemon=True).start(); return s
+
+# ---------- fenêtre ----------
+def main():
+    keep = solo()
+    if not keep: return
+    import tkinter as tk
+    from tkinter import ttk
+    if WIN:
+        try: ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except Exception: pass
+    BG, CARD, INK, DIM, AMB, MINT, RED = "#0d0b09", "#191612", "#f3ece0", "#a2998b", "#ffb454", "#7fe0d0", "#ff8a75"
+    r = tk.Tk(); r.title("Nora"); r.configure(bg=BG); r.resizable(False, False); z = r.winfo_fpixels("1i") / 96
+    px = lambda n: int(n * z); F = lambda s, b="normal": ("Segoe UI", s, b)
+    st = ttk.Style(); st.theme_use("clam"); st.configure("TCombobox", fieldbackground=CARD, background=CARD, foreground=INK, arrowcolor=AMB, bordercolor="#3a342c", lightcolor=CARD, darkcolor=CARD, padding=px(5))
+    st.map("TCombobox", fieldbackground=[("readonly", CARD)], foreground=[("readonly", INK)], selectbackground=[("readonly", CARD)], selectforeground=[("readonly", INK)])
+    for k, v in (("background", CARD), ("foreground", INK), ("selectBackground", AMB), ("selectForeground", "#1b1206")): r.option_add("*TCombobox*Listbox." + k, v)
+    def button(p, t, c, main=False): return tk.Button(p, text=t, command=c, font=F(10, "bold" if main else "normal"), bg=AMB if main else CARD, fg="#1b1206" if main else INK, activebackground="#ffc57a" if main else "#262119", activeforeground="#1b1206" if main else INK, relief="flat", bd=0, padx=px(14), pady=px(7), cursor="hand2")
+    top = tk.Frame(r, bg=BG); top.pack(fill="x", padx=px(24), pady=(px(18), px(4)))
+    orb = tk.Canvas(top, width=px(58), height=px(58), bg=BG, highlightthickness=0); orb.pack(side="left")
+    orb.create_oval(px(3), px(3), px(55), px(55), fill="#1f1a15", outline="#3a332b"); dots = []
+    for i in range(7):
+        for j in range(7):
+            x, y = (i - 3) / 3.6, (j - 3) / 3.6
+            if x * x + y * y < .92: q = px(1.6 * (1 - .35 * (x * x + y * y))) or 1; X, Y = px(29 + 24 * x), px(29 + 24 * y); dots.append(orb.create_oval(X - q, Y - q, X + q, Y + q, fill=AMB, outline=""))
+    tt = tk.Frame(top, bg=BG); tt.pack(side="left", padx=px(14)); tk.Label(tt, text="Nora", font=F(19, "bold"), bg=BG, fg=INK).pack(anchor="w")
+    state = tk.Label(tt, text="Je cherche ton téléphone…", font=F(10), bg=BG, fg=DIM); state.pack(anchor="w")
+    note = tk.Label(r, text="", font=F(10), bg=BG, fg=AMB, wraplength=px(440), justify="left"); note.pack(fill="x", padx=px(24)); note.configure(anchor="w")
+
+    pair = tk.Frame(r, bg=CARD); tk.Label(pair, text="Relie ton téléphone", font=F(13, "bold"), bg=CARD, fg=INK).pack(anchor="w", padx=px(16), pady=(px(12), 0))
+    tk.Label(pair, text="Ouvre Nora sur le téléphone, sur le wifi de la maison. Tape ici le code affiché.", font=F(10), bg=CARD, fg=DIM, wraplength=px(400), justify="left").pack(anchor="w", padx=px(16), pady=px(4))
+    def entry(p, w=30, show=""): return tk.Entry(p, font=F(11), width=w, show=show, bg="#100e0b", fg=INK, insertbackground=AMB, relief="flat", highlightthickness=1, highlightbackground="#3a342c", highlightcolor=AMB)
+    pr = tk.Frame(pair, bg=CARD); pr.pack(anchor="w", padx=px(16), pady=(0, px(6))); code = entry(pr, 14); code.pack(side="left", ipady=px(6))
+    pi = tk.Frame(pair, bg=CARD); pi.pack(anchor="w", padx=px(16), pady=(0, px(12))); tk.Label(pi, text="Adresse du téléphone, seulement si je ne le trouve pas :", font=F(9), bg=CARD, fg=DIM).pack(side="left"); addr = entry(pi, 14); addr.pack(side="left", padx=px(6), ipady=px(3))
+    def do_pair(*_):
+        c = re.sub(r"[^A-Z0-9]", "", code.get().upper()); a = addr.get().strip()
+        if len(c) != 8: return say("Le code fait 8 lettres et chiffres.", RED)
+        say("Je cherche ton téléphone…")
+        def go():
+            err = "Je ne trouve pas ton téléphone. Vérifie qu'il est sur le wifi de la maison et que Nora est ouverte."
+            for ip in ([a] if a else find()):
+                try: l = Link(ip, c); time.sleep(.3); l.close(); ev.put(("note", "C'est relié !")); wake_loop.set(); return
+                except Refused as e: err = str(e)
+                except Exception: pass
+            ev.put(("bad", err))
+        threading.Thread(target=go, daemon=True).start()
+    button(pr, "Relier", do_pair, True).pack(side="left", padx=px(8)); code.bind("<Return>", do_pair)
+
+    # trois pages : parler, réglages, ce qu'elle peut faire
+    bar = tk.Frame(r, bg=BG); bar.pack(fill="x", padx=px(24), pady=(px(8), 0)); body = tk.Frame(r, bg=BG); body.pack(fill="x"); body.columnconfigure(0, weight=1); pages, tabs = {}, {}
+    def tab(n):
+        for k in pages: tabs[k].config(fg=AMB if k == n else DIM, font=F(11, "bold" if k == n else "normal"))
+        pages[n].tkraise()
+    for n in ("Parler", "Réglages", "Ce qu'elle peut faire"):
+        pages[n] = tk.Frame(body, bg=BG); pages[n].grid(row=0, column=0, sticky="nsew")
+        tabs[n] = tk.Button(bar, text=n, command=lambda n=n: tab(n), bg=BG, activebackground=BG, activeforeground=AMB, relief="flat", bd=0, cursor="hand2", highlightthickness=0); tabs[n].pack(side="left", padx=(0, px(20)), pady=px(4))
+    talk = pages["Parler"]; tk.Label(talk, text="Écris ce que tu dirais à Nora. C'est ton téléphone qui le fait.", font=F(10), bg=BG, fg=DIM).pack(anchor="w", padx=px(24), pady=(px(12), px(6)))
+    tr = tk.Frame(talk, bg=BG); tr.pack(fill="x", padx=px(24)); ask = entry(tr); ask.pack(side="left", fill="x", expand=True, ipady=px(6))
+    out = tk.Text(talk, height=11, width=20, font=F(11), bg=CARD, fg=INK, relief="flat", wrap="word", padx=px(14), pady=px(10), highlightthickness=0, state="disabled"); out.tag_config("moi", foreground=DIM); out.tag_config("nora", foreground=INK)
+    def wrote(who, t): out.config(state="normal"); out.insert("end", ("Toi : " if who == "moi" else "Nora : ") + t + "\n", who); out.see("end"); out.config(state="disabled")
+    def order(t):
+        t = t.strip()
+        if not t: return
+        wrote("moi", t); ask.delete(0, "end")
+        if not tell({"t": "do", "text": t}): wrote("nora", "Ton téléphone n'est pas relié. Ouvre Nora dessus.")
+    button(tr, "Envoyer", lambda: order(ask.get()), True).pack(side="left", padx=(px(8), 0)); ask.bind("<Return>", lambda e: order(ask.get()))
+    qk = tk.Frame(talk, bg=BG); qk.pack(fill="x", padx=px(24), pady=px(10))
+    for i, (t, o) in enumerate((("Allumer la lampe", "allume la lampe"), ("Éteindre la lampe", "éteins la lampe"), ("Mettre mes likes", "mets mes likes"), ("Son suivant", "suivante"), ("Stop", "stop"), ("Plus fort", "monte le son"), ("Moins fort", "baisse le son"), ("Batterie", "niveau de batterie"))):
+        button(qk, t, lambda o=o: order(o)).grid(row=i // 4, column=i % 4, sticky="ew", padx=(0, px(6)), pady=px(3)); qk.columnconfigure(i % 4, weight=1)
+    out.pack(fill="both", expand=True, padx=px(24), pady=(0, px(8)))
+    can = pages["Ce qu'elle peut faire"]; tk.Label(can, text="Décoche ce que tu ne veux pas.", font=F(10), bg=BG, fg=DIM).pack(anchor="w", padx=px(24), pady=(px(12), px(4))); NO = {}
+    for k, t in (("torch", "Allumer la lampe torche"), ("apps", "Ouvrir des applis (Facebook, Snap, TikTok…)"), ("music", "Mettre de la musique SoundCloud"), ("msg", "Préparer des SMS et des appels"), ("pc", "Allumer, éteindre et commander ce PC"), ("ai", "Répondre aux questions avec l'IA")):
+        NO[k] = tk.IntVar(value=1); tk.Checkbutton(can, text=t, variable=NO[k], font=F(10), bg=BG, fg=INK, selectcolor=CARD, activebackground=BG, activeforeground=INK, relief="flat", highlightthickness=0).pack(anchor="w", padx=px(20))
+    tk.Label(can, text="Tes contacts, un par ligne. Exemple :  maman = 0470 12 34 56", font=F(10), bg=BG, fg=DIM).pack(anchor="w", padx=px(24), pady=(px(12), px(4)))
+    ct = tk.Text(can, height=7, width=20, font=F(11), bg="#100e0b", fg=INK, insertbackground=AMB, relief="flat", padx=px(10), pady=px(8), highlightthickness=1, highlightbackground="#3a342c", highlightcolor=AMB); ct.pack(fill="x", padx=px(24), pady=(0, px(8)))
+    page = pages["Réglages"]; form = tk.Frame(page, bg=BG); form.pack(fill="x", padx=px(24), pady=px(8)); form.columnconfigure(1, weight=1); W = {}; row = [0]
+    def line(t, w, extra=None):
+        tk.Label(form, text=t, font=F(10), bg=BG, fg=DIM).grid(row=row[0], column=0, sticky="w", pady=px(5), padx=(0, px(14))); w.grid(row=row[0], column=1, sticky="ew", ipady=px(4) if isinstance(w, tk.Entry) else 0)
+        if extra: extra.grid(row=row[0], column=2, padx=(px(8), 0), sticky="ew")
+        row[0] += 1
+    def combo(k, opts): c = ttk.Combobox(form, state="readonly", font=F(10), values=[o[1] for o in opts], width=30); c.opts = opts; W[k] = c; return c
+    line("Cerveau", combo("ai", [("gemini", "Gemini (gratuit)"), ("claude", "Claude (payant)")]))
+    for k, t, u in (("geminiKey", "Clé Gemini", "https://aistudio.google.com/apikey"), ("claudeKey", "Clé Claude", "https://platform.claude.com/settings/keys")):
+        W[k] = entry(form, show="•"); line(t, W[k], button(form, "Obtenir", lambda u=u: webbrowser.open(u)))
+    line("Voix", combo("voice", []), button(form, "Tester", lambda: (collect(), push() and tell({"t": "say", "text": "Salut, moi c'est Nora."}))))
+    line("Vitesse", combo("rate", [("0.85", "Lente"), ("1", "Normale"), ("1.15", "Rapide")]))
+    W["city"] = entry(form); line("Ville pour la météo", W["city"]); W["taste"] = entry(form); line("Musique par défaut", W["taste"])
+    dn = tk.Label(form, font=F(10), bg=BG, fg=INK, anchor="w"); line("Discord", dn, button(form, "Connecter", lambda: (say("Dans ton navigateur : touche Autoriser, puis accepte d'ouvrir Nora."), discord_start())))
+    sn = tk.Label(form, font=F(10), bg=BG, fg=INK, anchor="w"); watch = [0]
+    def sc_go():
+        try: old = r.clipboard_get()
+        except tk.TclError: old = ""
+        webbrowser.open("https://soundcloud.com/you"); watch[0] = time.time() + 180
+        say("Dans ton navigateur, connecte-toi à SoundCloud, ouvre ton profil et copie l'adresse de la page (Ctrl+L puis Ctrl+C). Je la prends toute seule.")
+        def look():
+            if time.time() > watch[0]: return
+            try: c = r.clipboard_get()
+            except tk.TclError: c = ""
+            if c != old and "soundcloud.com/" in c and sc_name(c): watch[0] = 0; say("Je vérifie…"); threading.Thread(target=sc_check, args=(sc_name(c),), daemon=True).start(); return
+            r.after(500, look)
+        look()
+    line("SoundCloud", sn, button(form, "Connecter", sc_go))
+    ck = tk.Frame(page, bg=BG); ck.pack(fill="x", padx=px(20)); C = {}
+    def check(t, var, cmd=None): tk.Checkbutton(ck, text=t, variable=var, command=cmd, font=F(10), bg=BG, fg=INK, selectcolor=CARD, activebackground=BG, activeforeground=INK, relief="flat", highlightthickness=0).pack(anchor="w")
+    for k, t in (("hot", "Répondre à « Dis Nora »"), ("always", "Écouter même quand l'écran du téléphone est éteint")): C[k] = tk.IntVar(value=1); check(t, C[k])
+    auto = tk.IntVar(value=0)
+    def reg(write=None):
+        if not WIN: return 0
+        import winreg
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_ALL_ACCESS) as k:
+            try:
+                if write is None: winreg.QueryValueEx(k, "Nora"); return 1
+                winreg.SetValueEx(k, "Nora", 0, 1, '"%s" "%s" --quiet' % (pythonw(), os.path.abspath(__file__))) if write else winreg.DeleteValue(k, "Nora")
+            except OSError: return 0
+    check("Démarrer Nora avec Windows", auto, lambda: reg(auto.get())); auto.set(reg() or 0)
+    def collect():
+        s = cfg["set"]
+        for k, w in W.items():
+            if isinstance(w, ttk.Combobox):
+                i = w.current()
+                if i >= 0: s[k] = w.opts[i][0]
+            else: s[k] = w.get().strip()
+        for k, v in C.items(): s[k] = str(v.get())
+        s["no"] = ",".join(k for k, v in NO.items() if not v.get()); s["contacts"] = ct.get("1.0", "end").strip()
+        cfg["todo"] = True; save()
+    def fill():
+        s = cfg["set"]; vs = cfg.get("voices") or []; W["voice"].opts = [(v, "Voix %d%s" % (i + 1, " (internet)" if "network" in v else "")) for i, v in enumerate(vs)]; W["voice"]["values"] = [o[1] for o in W["voice"].opts]
+        for k, w in W.items():
+            v = s.get(k) or {"ai": "gemini", "rate": "1", "city": "Couvin", "taste": "hardcore"}.get(k, "")
+            if isinstance(w, ttk.Combobox):
+                ks = [o[0] for o in w.opts]
+                if v in ks: w.current(ks.index(v))
+            else: w.delete(0, "end"); w.insert(0, v)
+        for k, v in C.items(): v.set(0 if s.get(k) == "0" else 1)
+        no = (s.get("no") or "").split(",")
+        for k, v in NO.items(): v.set(0 if k in no else 1)
+        ct.delete("1.0", "end"); ct.insert("1.0", s.get("contacts") or "")
+        dn.config(text=s.get("discordName") or "Pas connecté"); sn.config(text=s.get("scUser") or "Pas connecté")
+    def say(t, c=AMB): note.config(text=t, fg=c)
+    def send(): collect(); say("J'envoie…") if push() else say("C'est enregistré. Je l'enverrai dès que ton téléphone sera là.")
+    bt = tk.Frame(r, bg=BG); bt.pack(fill="x", padx=px(24), pady=(px(10), px(6))); button(bt, "Envoyer au téléphone", send, True).pack(side="left"); button(bt, "Relier un autre téléphone", lambda: (tell({"t": "bye"}), cfg.pop("key", None), cfg.pop("ip", None), save(), link and link.close(), wake_loop.set())).pack(side="left", padx=px(10))
+    tk.Label(r, text="fait par math_0235   ·   version " + NAME, font=F(9), bg=BG, fg=DIM).pack(pady=(px(4), px(12)))
+    def countdown(what):
+        w = tk.Toplevel(r); w.title("Nora"); w.configure(bg=BG); w.attributes("-topmost", True); n = [10]; verb = {"off": "s'éteint", "restart": "redémarre", "sleep": "se met en veille"}[what]
+        l = tk.Label(w, font=F(14, "bold"), bg=BG, fg=INK); l.pack(padx=px(30), pady=px(16)); button(w, "Annuler", w.destroy, True).pack(pady=(0, px(16)))
+        def tick():
+            if not w.winfo_exists(): return
+            if n[0] == 0: w.destroy(); return power(what)
+            l.config(text="Ton PC %s dans %d s" % (verb, n[0])); n[0] -= 1; w.after(1000, tick)
+        tick()
+    def pump():
+        try:
+            while True:
+                k, d = ev.get_nowait()
+                if k == "state":
+                    state.config(text={"on": "Téléphone relié", "off": "Téléphone introuvable, je réessaie", "new": "Pas encore relié"}[d], fg=MINT if d == "on" else DIM)
+                    for x in dots: orb.itemconfig(x, fill=MINT if d == "on" else AMB)
+                    pair.pack(fill="x", padx=px(24), pady=px(6), after=note) if d == "new" else pair.pack_forget()
+                elif k == "fill":
+                    fill()
+                    if d: say("À finir sur le téléphone : " + ", ".join(d) + ".")
+                elif k == "said": wrote("nora", d)
+                elif k == "note": say(d)
+                elif k == "bad": say(d, RED)
+                elif k == "show": r.deiconify(); r.lift()
+                elif k == "restart": subprocess.Popen([sys.executable, os.path.abspath(__file__), "--again"]); keep.close(); os._exit(0)
+                elif k == "cmd":
+                    c = d.get("c")
+                    if c == "open": tell({"t": "done", "text": open_app(str(d.get("a", ""))[:60])})
+                    elif c == "lock": tell({"t": "done", "text": "Ton PC est verrouillé."}); power("lock")
+                    elif c in ("off", "restart", "sleep"): tell({"t": "done", "text": "D'accord, dans dix secondes. Tu peux annuler sur l'écran."}); countdown(c)
+        except queue.Empty: pass
+        r.after(120, pump)
+    fill(); tab("Parler" if cfg.get("key") else "Réglages"); pump()
+    if "--quiet" in sys.argv: r.iconify()
+    threading.Thread(target=loop, daemon=True).start()
+    if WIN: threading.Thread(target=update, daemon=True).start()
+    r.mainloop()
+if __name__ == "__main__": main()

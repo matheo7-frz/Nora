@@ -1,0 +1,42 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Nora</title>
+<style>
+:root{--bg:#000;--ink:#f3ece0;--dim:#a2998b;--line:#2c2822;--amber:#ffb454;--mint:#7fe0d0;--red:#ff8a75}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.45 sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;min-height:48px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+#home{height:100%;display:flex;flex-direction:column;padding:8px 20px 14px}
+body.music #home{padding-bottom:144px}
+header{display:flex;justify-content:space-between;align-items:center}
+header b{font:700 22px/1 sans-serif-condensed,sans-serif}
+header button{color:var(--amber);padding:0 4px}
+#orb{flex:1;min-height:150px;width:100%;display:block;touch-action:manipulation}
+#talk{min-height:128px;max-height:38%;overflow:auto;text-align:center}
+#state{color:var(--amber);font-size:15px;margin:0 0 6px}
+#you{color:var(--dim);margin:0 0 4px}
+#nora{font-size:20px;line-height:1.35;margin:0;text-wrap:balance}
+#ask{display:flex;gap:8px;margin-top:10px}
+input,select{background:#14120f;border:1px solid var(--line);border-radius:12px;height:50px;padding:0 14px;width:100%;min-width:0}
+input::placeholder{color:#8d8477}
+.go{background:var(--amber);color:#1b1206;font-weight:700;border-radius:12px;padding:0 18px;flex:none}
+.sheet{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;padding:20px 22px;overflow:auto;z-index:2}
+.sheet.on{display:flex}
+#wiz .step{color:var(--dim);margin:0}
+#wiz h1{font:700 32px/1.12 sans-serif-condensed,sans-serif;margin:auto 0 12px;text-wrap:balance}
+#wiz p.txt{font-size:18px;margin:0 0 20px;max-width:34em;white-space:pre-line}
+.code{font:700 44px/1.2 monospace;letter-spacing:.04em;color:var(--amber);margin:0 0 20px}
+#wiz .acts{margin-top:auto;display:grid;gap:8px;padding-top:24px}
+#wiz .fields{display:grid;gap:10px}
+#wiz .link{color:var(--amber);text-align:left;text-decoration:underline;text-underline-offset:4px}
+#wiz .later{color:var(--dim)}
+</style></head><body>
+<main id="home">
+ <header><b>Nora</b><button id="todo" hidden></button></header>
+ <button id="upd" class="go" hidden></button>
+ <canvas id="orb" role="button" aria-label="Parler à Nora" tabindex="0"></canvas>
+ <div id="talk"><p id="state" role="status"></p><p id="you"></p><p id="nora" aria-live="polite"></p></div>
+ <form id="ask"><input id="txt" placeholder="Écris à Nora" autocomplete="off" aria-label="Écris à Nora"><button class="go">Envoyer</button></form>
+</main>
+<section class="sheet" id="wiz"></section>
+<script src="brain.js"></script><script src="app.js"></script></body></html>
