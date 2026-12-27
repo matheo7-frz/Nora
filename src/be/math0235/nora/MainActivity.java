@@ -397,6 +397,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void appInfo() { go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
         @JavascriptInterface public boolean hasMsgs() { try { getPackageManager().getPackageInfo(MOD, 0); return notifOk(); } catch (Exception e) { return false; } }
         @JavascriptInterface public void msgSettings(final String j) { ui(new Runnable() { public void run() { try { JSONObject o = new JSONObject(j); Intent i = new Intent().putExtra("t", "settings"); Iterator<String> k = o.keys(); while (k.hasNext()) { String x = k.next(); i.putExtra(x, o.getString(x)); } module(i); } catch (JSONException e) {} } }); }
+        /** Ouvre la page Android où tu autorises Nora à ouvrir des applis quand elle n'est pas à l'écran. */
+        @JavascriptInterface public void askBg() { go(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
         @JavascriptInterface public boolean canBg() { return Settings.canDrawOverlays(MainActivity.this); }
         @JavascriptInterface public boolean locked() { return ((android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked(); }
         /** Toutes les applis et tous les jeux du téléphone. */
