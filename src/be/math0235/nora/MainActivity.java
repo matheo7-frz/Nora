@@ -185,7 +185,7 @@ public class MainActivity extends Activity {
         InputStream in = c.getInputStream(); ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); in.close(); return o.toByteArray();
     }
     void checkUpdate() {
-        if (System.currentTimeMillis() - updAt < 6 * 3600000L) return; updAt = System.currentTimeMillis();
+        if (System.currentTimeMillis() - updAt < 15 * 60000L) return; updAt = System.currentTimeMillis();
         net.execute(new Runnable() { public void run() { try { JSONObject v = new JSONObject(new String(grab("version.json"), "UTF-8")); if (v.getInt("code") > getPackageManager().getPackageInfo(getPackageName(), 0).versionCode) { upd = v; emit("upd", obj("name", v.getString("name"))); } } catch (Exception e) {} } });
     }
     void installUpdate() { net.execute(new Runnable() { public void run() { try {
