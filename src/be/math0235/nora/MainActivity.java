@@ -75,7 +75,10 @@ public class MainActivity extends Activity {
         try { if (always() && !"0".equals(sp.getString("hot", "1"))) { if (front) startService(i); } else stopService(i); } catch (Exception e) {}
     }
     boolean online() { android.net.NetworkInfo n = ((android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).getActiveNetworkInfo(); return n != null && n.isConnected(); }
+    /** Silence à attendre avant de considérer que tu as fini de parler. */
+    long pause() { try { return Math.max(700, Math.min(5000, Long.parseLong(sp.getString("pause", "1700")))); } catch (Exception e) { return 1700; } }
     void earCommand() {
+        ear.pause = pause() + 300;
         mute(false); try { final ToneGenerator t = new ToneGenerator(AudioManager.STREAM_MUSIC, 60); t.startTone(ToneGenerator.TONE_PROP_BEEP, 90); h.postDelayed(new Runnable() { public void run() { t.release(); } }, 300); } catch (Exception e) {}
         final int id = recId; h.postDelayed(new Runnable() { public void run() { if (id == recId) { ear.set(Ear.CMD); emit("ready", null); } } }, 130);
     }
@@ -240,8 +243,8 @@ public class MainActivity extends Activity {
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR");
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
-        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700L);
-        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 700L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, pause() + 300L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, pause() + 300L);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
         try { rec.startListening(i); } catch (Exception e) { emit("stt", obj("error", 5)); }
     }

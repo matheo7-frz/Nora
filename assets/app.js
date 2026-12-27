@@ -26,7 +26,7 @@ function idle() {
   partial = ''; look('wake', 'Dis « Dis Nora »'); N.listen(get('quiet', '1') === '1');
 }
 function again(ms) { clearTimeout(wakeT); wakeT = setTimeout(function () { if (!busy && mode === 'wake') idle(); }, ms); }
-function hear(follow) { clearTimeout(wakeT); busy = true; partial = ''; look(follow ? 'follow' : 'listen', "Je t'écoute"); N.warm(get('ai', 'gemini') === 'claude' ? 'api.anthropic.com' : 'generativelanguage.googleapis.com'); N.listen(false); }
+function hear(follow) { clearTimeout(wakeT); busy = true; partial = ''; carry = ''; look(follow ? 'follow' : 'listen', "Je t'écoute"); N.warm(get('ai', 'gemini') === 'claude' ? 'api.anthropic.com' : 'generativelanguage.googleapis.com'); N.listen(false); }
 function tap() {
   if (!N.micOk()) return N.askMic();
   token++; clearTimeout(spokenT); N.hush(); after = null;
@@ -68,17 +68,20 @@ window.onNative = function (type, d) {
   if (type === 'replied') return say(d === '1' ? "C'est envoyé." : "Je n'ai pas pu l'envoyer. La notification a disparu.");
 };
 // On n'attend pas que le téléphone décide que tu as fini : dès que la phrase ne bouge plus, on y va.
-var settleT = 0;
+var settleT = 0, carry = '';
+// la phrase n'a pas l'air finie : « envoie un message à… »
+function openEnd(t) { return /(^|\s)(de|du|des|la|le|les|un|une|a|au|que|qu|et|ou|sur|mets|joue|ouvre|lance|dans|moi|mon|ma|mes|est|quel|quelle|c est|pour|avec|euh|dis|envoie|reponds)$/.test(B.flat(B.clean(t))); }
 function settle(t) {
   clearTimeout(settleT); var w = mode === 'wake' ? B.wake([t]) : null, md = mode; if (!t || (md === 'wake' && w === null) || (md !== 'wake' && md !== 'listen' && md !== 'follow')) return;
-  var open = /(^|\s)(de|du|des|la|le|les|un|une|a|au|que|qu|et|sur|mets|joue|ouvre|dans|moi|mon|ma|mes|est|quel|quelle|c est|pour|avec)$/.test(B.flat(B.clean(t)));
-  settleT = setTimeout(function () { if (mode !== md || t !== partial) return; N.stopListen(); stt({ alts: [t] }); }, waiting ? 1400 : open ? 1500 : w === '' ? 600 : 750);
+  var open = openEnd(t);
+  settleT = setTimeout(function () { if (mode !== md || t !== partial) return; N.stopListen(); stt({ alts: [t] }); }, w === '' ? 900 : (waiting || open ? 1.6 : 1) * (+get('pause', '1700') || 1700));
 }
 function stt(d) {
   if (!d.partial) clearTimeout(settleT);
-  if (d.partial) { var np = d.partial[0] || ''; if (np !== partial) { partial = np; settle(np); } if (mode === 'listen' || mode === 'follow') $('you').textContent = partial; else if (mode === 'wake' && B.wake([partial]) !== null) $('state').textContent = "Je t'écoute"; return; }
+  if (d.partial) { var np = d.partial[0] || ''; if (np !== partial) { partial = np; settle(np); } if (mode === 'listen' || mode === 'follow') $('you').textContent = (carry + ' ' + partial).trim(); else if (mode === 'wake' && B.wake([partial]) !== null) $('state').textContent = "Je t'écoute"; return; }
   level = 0;
   if (d.error) {
+    if (carry && d.error !== 9 && d.error !== 100 && (mode === 'listen' || mode === 'follow')) { var c0 = carry; carry = ''; return handle(c0); }
     if (d.error === 9) { busy = false; return look('off', 'Touche la boule pour autoriser le micro.'); }
     if (d.error === 100) { busy = false; return look('off', "Installe l'appli Google pour que je puisse t'entendre."); }
     if (mode === 'wake') { if (d.error === 6 || d.error === 7) { errs = 0; return again(200); } errs++; if (errs > 2) $('state').textContent = 'Je n\'entends pas bien. Vérifie internet.'; return again(Math.min(15000, 800 * errs)); }
@@ -88,7 +91,7 @@ function stt(d) {
   }
   errs = 0; var alts = d.alts || [];
   if (mode === 'wake') { var w = B.wake(alts); if (w === null) return again(120); if (!w) { $('you').textContent = ''; $('nora').textContent = ''; return hear(false); } return handle(w); }
-  if (mode === 'listen' || mode === 'follow') { var t = alts[0] || '', k = B.wake([t]); if (!t || k === '') return hear(false); handle(k && B.flat(t).indexOf('nora') < 6 ? k : t); }
+  if (mode === 'listen' || mode === 'follow') { var t = (carry + ' ' + (alts[0] || '')).trim(), k = B.wake([t]); if (openEnd(t) && !carry) { carry = t; partial = ''; return N.listen(false); } carry = ''; if (!t || k === '') return hear(false); handle(k && B.flat(t).indexOf('nora') < 6 ? k : t); }
 }
 function http(method, url, headers, body, cb, chunk) { var id = 'r' + (++rid); reqs[id] = cb; cb.chunk = chunk; N.http(id, method, url, JSON.stringify(headers || {}), !body ? '' : typeof body === 'string' ? body : JSON.stringify(body)); }
 function parse(s) { try { return JSON.parse(s); } catch (e) { return null; } }
@@ -174,7 +177,7 @@ function weather(i) {
 }
 
 // ---------- lien avec Nora sur PC ----------
-var SHARED = ['voice', 'always', 'discordName', 'scUser', 'skipSet', 'no', 'contacts', 'alias', 'readMsgs', 'readCalls', 'skipApps', 'dnd', 'geminiKey', 'claudeKey', 'ai', 'city', 'taste', 'rate', 'hot', 'quiet', 'mac'], pcT = 0;
+var SHARED = ['voice', 'always', 'discordName', 'scUser', 'skipSet', 'no', 'contacts', 'alias', 'pause', 'readMsgs', 'readCalls', 'skipApps', 'dnd', 'geminiKey', 'claudeKey', 'ai', 'city', 'taste', 'rate', 'hot', 'quiet', 'mac'], pcT = 0;
 // les jeux du PC, pour comprendre « lance Fortnite » tout court
 function norm(x) { return B.flat(x).replace(/[^a-z0-9]/g, ''); }
 var pcWait = null;

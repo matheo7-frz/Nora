@@ -13,7 +13,7 @@ public class Ear {
     static final int OFF = 0, WAKE = 1, CMD = 2;
     static final long QUIET = 7000, MAX = 15000;
     final Mic mic; final Out out; final Object lock = new Object();
-    volatile int want = OFF; volatile boolean ready, dead, micOn; long model, wakeRec, cmdRec; final List<String> calls = new ArrayList<String>();
+    volatile long pause = 2000; volatile int want = OFF; volatile boolean ready, dead, micOn; long model, wakeRec, cmdRec; final List<String> calls = new ArrayList<String>();
     Ear(Mic m, Out o) { mic = m; out = o; }
 
     /** Charge le modèle (1 à 3 secondes) puis lance l'écoute. */
@@ -40,14 +40,14 @@ public class Ear {
     boolean called(String t) { for (String c : calls) if ((" " + t + " ").contains(" " + c + " ")) return true; return false; }
 
     void loop() {
-        short[] b = new short[1600]; int g = -1, seen = 0; long t0 = 0; String last = "";
+        short[] b = new short[1600]; int g = -1, seen = 0; long t0 = 0, moved = 0; String last = "", kept = "";
         while (!dead) {
             int m;
             synchronized (lock) {
                 m = want;
                 if (m == OFF) { if (micOn) { mic.close(); micOn = false; lock.notifyAll(); } try { lock.wait(); } catch (InterruptedException e) {} continue; }
             }
-            if (g != gen) { g = gen; seen = 0; last = ""; t0 = System.currentTimeMillis(); Vosk.reset(m == WAKE ? wakeRec : cmdRec); }
+            if (g != gen) { g = gen; seen = 0; last = ""; kept = ""; t0 = System.currentTimeMillis(); Vosk.reset(m == WAKE ? wakeRec : cmdRec); }
             if (!micOn) { if (mic.open()) micOn = true; else { try { Thread.sleep(700); } catch (InterruptedException e) {} continue; } }
             int n = mic.read(b); if (n <= 0) { mic.close(); micOn = false; continue; }
             if (g != gen) continue;
@@ -56,8 +56,10 @@ public class Ear {
                 if (called(t)) { if (end || ++seen >= 2) { if (g == gen) { set(OFF); out.wake(); } } } else seen = 0;
             } else {
                 boolean end = Vosk.feed(cmdRec, b, n) != 0; String t = val(end ? Vosk.result(cmdRec) : Vosk.partial(cmdRec)); long d = System.currentTimeMillis() - t0;
-                if (!end && !t.isEmpty() && !t.equals(last)) { last = t; out.partial(t); }
-                if (end && !t.isEmpty()) { set(OFF); out.text(t); }
+                String all = (kept + " " + t).trim();
+                if (!t.isEmpty() && !all.equals(last)) { last = all; moved = System.currentTimeMillis(); out.partial(all); }
+                if (end && !t.isEmpty()) kept = all; // petite pause : on garde et on continue d'écouter
+                if (!last.isEmpty() && System.currentTimeMillis() - moved > pause) { set(OFF); out.text(last); }
                 else if (last.isEmpty() ? d > QUIET : d > MAX) { set(OFF); if (last.isEmpty()) out.error(7); else out.text(last); }
             }
         }
