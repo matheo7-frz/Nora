@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="be.math0235.nora.mains" android:versionCode="1" android:versionName="1.0">
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="28"/>
+  <permission android:name="be.math0235.nora.LINK" android:protectionLevel="signature"/>
+  <uses-permission android:name="be.math0235.nora.LINK"/>
+  <application android:label="Nora Mains" android:icon="@mipmap/icon" android:allowBackup="false">
+    <service android:name=".Hands" android:label="Nora Mains" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+      <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+      <meta-data android:name="android.accessibilityservice" android:resource="@xml/hands"/>
+    </service>
+    <receiver android:name=".Cmd" android:exported="true" android:permission="be.math0235.nora.LINK"/>
+  </application>
+</manifest>

@@ -47,6 +47,13 @@
 
     // « ouvre-moi », « mets-nous » : on enlève le petit mot
     m = /^((?:ouvre|lance|mets|allume|cherche|demarre|ferme|trouve|affiche)\s+)(?:moi|nous)\s+/.exec(f); if (m) { t = t.slice(0, m[1].length) + t.slice(m[0].length); f = f.slice(0, m[1].length) + f.slice(m[0].length); }
+    // les mains : « appuie sur Envoyer », « descends », « reviens en arrière »
+    var hp = /\s+(?:sur|depuis|dans)\s+(?:mon\s+|le\s+|l\s+)?(?:pc|p c|ordi|ordinateur)$/.exec(f), hf = hp ? f.slice(0, hp.index) : f, ht = hp ? t.slice(0, hp.index) : t, hpc = !!hp;
+    if ((m = /^(?:appuie|appuyer|appuies|clique|cliquer|tape|touche|presse)\s+(?:sur\s+)?(?:le\s+|la\s+|l\s+)?(?:(?:bouton|touche|icone)\s+)?(?:(?:de|du|d)\s+)?(.+)$/.exec(hf))) return { do: 'press', q: clean(ht.slice(hf.length - m[1].length)), pc: hpc };
+    if (/^(?:descends|descendre|defile|fais defiler|scrolle?|va plus bas|plus bas)(?:\s+(?:la page|l ecran|vers le bas|en bas|un peu))*$/.test(hf)) return { do: 'press', move: 'down', pc: hpc };
+    if (/^(?:remonte|monte la page|va plus haut|plus haut|defile vers le haut)(?:\s+(?:la page|l ecran|un peu))*$/.test(hf)) return { do: 'press', move: 'up', pc: hpc };
+    if (/^(?:retour|reviens|retourne|va|fais)?\s*(?:en arriere|retour|page precedente|a la page precedente)$/.test(hf)) return { do: 'press', move: 'back', pc: hpc };
+    if (/^(?:va|reviens|retourne|retour)\s+(?:a|sur|au)\s+(?:l\s+)?(?:accueil|ecran d accueil|menu du telephone)$/.test(hf)) return { do: 'press', move: 'home', pc: hpc };
     // « fais-moi un serveur Discord gaming qui s'appelle NØX »
     if ((m = /^(?:fais|fait|cree|creer|faire|construis|fabrique|prepare|monte|genere|je veux|j ai envie d)\s+(?:moi\s+|nous\s+)?(?:un\s+|le\s+|mon\s+)?(?:nouveau\s+)?(?:serveur|serveurs|server)\s+discord\b\s*(.*)$/.exec(f))) {
       var sv = m[1] ? tail(1) : '', sf = flat(sv), nn = /(?:^|\s)(?:qui s appelle|appele|nomme|avec le nom|qui se nomme)\s+(.+)$/.exec(sf), th = sf, nom = '';
@@ -146,7 +153,7 @@
     return { do: 'ask', text: clean(raw) };
   }
   // « ouvre Snap et monte le son » -> deux ordres, seulement si chaque morceau est vraiment un ordre
-  var ALONE = { open: 1, torch: 1, volume: 1, play: 1, likes: 1, pc: 1, pccmd: 1, timer: 1, alarm: 1, time: 1, date: 1, battery: 1, weather: 1, find: 1, site: 1, mode: 1, ps: 1, server: 1, stop: 1, next: 1, messages: 1, listadd: 1, coin: 1, joke: 1 };
+  var ALONE = { open: 1, torch: 1, volume: 1, play: 1, likes: 1, pc: 1, pccmd: 1, timer: 1, alarm: 1, time: 1, date: 1, battery: 1, weather: 1, find: 1, site: 1, mode: 1, ps: 1, server: 1, press: 1, stop: 1, next: 1, messages: 1, listadd: 1, coin: 1, joke: 1 };
   function split(raw) {
     var one = understand(raw); if (one.do === 'reply' || one.do === 'find' || (one.do === 'timer' && one.label)) return [raw];
     var p = raw.split(/\s*(?:,\s*)?(?:\s(?:et puis|et après|et ensuite|puis|ensuite|et)\s)\s*/i).filter(Boolean); if (p.length < 2 || p.length > 5) return [raw];
@@ -178,7 +185,7 @@
     list.forEach(function (x) { var k = key(x), v = k === q ? 3 : q.length > 2 && k.indexOf(q) === 0 ? 2 - k.length / 1000 : q.length > 3 && k.indexOf(q) > 0 ? 1.5 - k.length / 1000 : near(name, x); if (v > s) { s = v; best = x; } });
     return s >= (min || .65) ? best : null;
   }
-  function yes(s) { return /^(oui|ouais|ok|vas y|envoie|c est bon|yes|d accord|go|exactement|parfait)(\s|$)/.test(flat(clean(s))); }
+  function yes(s) { return /^(oui|ouais|ok|vas y|envoie|c est bon|yes|d accord|go|exactement|parfait|confirme|bien sur|yep|allez|envoyer|je confirme)(\s|$)/.test(flat(clean(s))); }
   function no(s) { return /^(non|annule|laisse|pas|stop|nan)(\s|$)/.test(flat(clean(s))); }
   root.Brain = { understand: understand, wake: wake, flat: flat, clean: clean, target: target, match: match, split: split, yes: yes, no: no };
 })(typeof window === 'undefined' ? module.exports : window);

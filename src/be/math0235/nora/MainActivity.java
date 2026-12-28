@@ -194,7 +194,7 @@ public class MainActivity extends Activity {
         PackageInstaller.Session s = pi.openSession(id); OutputStream o = s.openWrite("nora", 0, b.length); o.write(b); s.fsync(o); o.close();
         s.commit(android.app.PendingIntent.getActivity(MainActivity.this, 7, new Intent(MainActivity.this, MainActivity.class).setAction("nora.install"), Build.VERSION.SDK_INT >= 31 ? 0x02000000 : 0).getIntentSender()); s.close();
     } catch (Exception e) { emit("upd", obj("err", "La mise à jour a raté (" + e.getMessage() + ").")); } } }); }
-    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { emit("mic", r.length > 0 && r[0] == 0 ? "1" : "0"); }
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { if (c == 7) { emit("smsperm", r.length > 0 && r[0] == 0 ? "1" : "0"); return; } emit("mic", r.length > 0 && r[0] == 0 ? "1" : "0"); }
 
     // ---------- Discord (connexion officielle, dans le navigateur) ----------
     void oauth(Intent i) {
@@ -376,6 +376,25 @@ public class MainActivity extends Activity {
             return go(i);
         }
         @JavascriptInterface public void openApp(String pkg) { Intent i = getPackageManager().getLaunchIntentForPackage(pkg); if (i != null) go(i); }
+        @JavascriptInterface public boolean smsOk() { return checkSelfPermission(Manifest.permission.SEND_SMS) == 0; }
+        @JavascriptInterface public void askSms() { requestPermissions(new String[]{Manifest.permission.SEND_SMS}, 7); }
+        /** Envoie vraiment le SMS, seulement après ton « oui ». Marche aussi écran verrouillé. */
+        @JavascriptInterface public void smsSend(String num, String text) {
+            final String act = "be.math0235.nora.SMS" + System.nanoTime();
+            try {
+                android.telephony.SmsManager m = android.telephony.SmsManager.getDefault(); ArrayList<String> parts = m.divideMessage(text); final int[] left = {parts.size()}; final boolean[] over = {false}; ArrayList<android.app.PendingIntent> sent = new ArrayList<android.app.PendingIntent>();
+                final BroadcastReceiver b = new BroadcastReceiver() { public void onReceive(Context c, Intent i) { if (over[0]) return; boolean ok = getResultCode() == RESULT_OK; if (ok && --left[0] > 0) return; over[0] = true; unregisterReceiver(this); emit("sms", ok ? "1" : "0"); } };
+                registerReceiver(b, new IntentFilter(act), "be.math0235.nora.LINK", h);
+                for (int i = 0; i < parts.size(); i++) sent.add(android.app.PendingIntent.getBroadcast(MainActivity.this, i, new Intent(act).setPackage(getPackageName()), android.app.PendingIntent.FLAG_ONE_SHOT));
+                m.sendMultipartTextMessage(num, null, parts, sent, null);
+                h.postDelayed(new Runnable() { public void run() { if (over[0]) return; over[0] = true; try { unregisterReceiver(b); } catch (Exception e) {} emit("sms", "?"); } }, 30000);
+            } catch (Exception e) { emit("sms", "0"); }
+        }
+        /** Les mains : module à part, qui appuie sur les boutons des autres applis. */
+        @JavascriptInterface public boolean handsOk() { try { getPackageManager().getPackageInfo("be.math0235.nora.mains", 0); return true; } catch (Exception e) { return false; } }
+        @JavascriptInterface public void hands(final String t, String q) {
+            sendOrderedBroadcast(new Intent().setComponent(new ComponentName("be.math0235.nora.mains", "be.math0235.nora.mains.Cmd")).putExtra("t", t).putExtra("q", q), LINK, new BroadcastReceiver() { public void onReceive(Context c, Intent i) { emit("hands", obj("t", t, "code", getResultCode())); } }, h, 0, null, null);
+        }
         /** Ouvre l'appli SMS avec le message déjà écrit : c'est toi qui touches Envoyer. */
         @JavascriptInterface public boolean sms(String num, String text) { return go(new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(num))).putExtra("sms_body", text)); }
         @JavascriptInterface public boolean dial(String num) { return go(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(num)))); }
