@@ -34,9 +34,22 @@ input::placeholder{color:#8f84a0}
 #wiz .fields{display:grid;gap:10px}
 #wiz .link{color:var(--amber);text-align:left;text-decoration:underline;text-underline-offset:4px}
 #wiz .later{color:var(--dim)}
+#hr{display:flex;align-items:center;gap:6px}#qrb{min-width:48px;display:grid;place-items:center}
+#scan{position:fixed;inset:0;background:#000;display:none;z-index:3;overflow:hidden}#scan.on{display:block}
+#scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stop{position:absolute;top:14px;left:16px;right:16px;display:flex;gap:8px;justify-content:space-between}
+.sx{min-height:48px;padding:0 18px;border-radius:24px;background:rgba(14,8,24,.78);border:1px solid rgba(197,139,255,.4);color:var(--ink);display:inline-flex;align-items:center;justify-content:center}
+.sframe{position:absolute;left:50%;top:40%;width:min(66vw,280px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:28px;border:3px solid rgba(197,139,255,.9);box-shadow:0 0 0 200vmax rgba(4,1,9,.55),0 0 40px rgba(150,80,255,.5);transition:border-color .2s}
+.sframe.ok{border-color:var(--mint);box-shadow:0 0 0 200vmax rgba(4,1,9,.7),0 0 50px rgba(127,224,208,.6)}
+.scard{position:absolute;left:0;right:0;bottom:0;padding:18px 22px 22px;text-align:center}.scard p{margin:0 0 8px;overflow-wrap:anywhere}
+.scard .st{font-size:19px}.scard .sl{color:var(--amber);text-decoration:underline;text-underline-offset:4px}
+.scard.big{background:#120c1c;border-top:2px solid var(--mint);border-radius:26px 26px 0 0;text-align:left;max-height:62%;overflow:auto}.scard.bad{border-color:var(--red)}
+.scard h2{font:700 24px/1.2 sans-serif-condensed,sans-serif;margin:0 0 8px;text-wrap:balance;overflow-wrap:anywhere}.scard .sf{color:var(--dim)}.scard .sw{color:var(--red);font-weight:700}
+.sacts{display:flex;gap:10px;margin-top:14px}.sacts .go{flex:1;min-height:52px}
+@media (prefers-reduced-motion:no-preference){.scard.big{animation:up .25s ease-out}@keyframes up{from{transform:translateY(40px);opacity:0}}}
 </style></head><body>
 <main id="home">
- <header><b><img src="logo.png" alt="">Nora</b><button id="todo" hidden></button></header>
+ <header><b><img src="logo.png" alt="">Nora</b><span id="hr"><button id="todo" hidden></button><button id="qrb" aria-label="Scanner un QR code"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M18 3h3a2 2 0 0 1 2 2v3M23 18v3a2 2 0 0 1-2 2h-3M8 23H5a2 2 0 0 1-2-2v-3"/><rect x="8" y="8" width="4" height="4"/><path d="M16 8h2v3M8 16v2h3M15 15h3v3"/></svg></button></span></header>
  <p id="pcst" hidden></p>
  <button id="upd" class="go" hidden></button>
  <canvas id="orb" role="button" aria-label="Parler à Nora" tabindex="0"></canvas>
@@ -45,4 +58,5 @@ input::placeholder{color:#8f84a0}
  <form id="ask"><input id="txt" placeholder="Écris à Nora" autocomplete="off" aria-label="Écris à Nora"><button class="go">Envoyer</button></form>
 </main>
 <section class="sheet" id="wiz"></section>
-<script src="brain.js"></script><script src="app.js"></script></body></html>
+<section id="scan" aria-label="Lecteur de QR code"></section>
+<script src="brain.js"></script><script src="app.js"></script><script src="jsqr.js"></script><script src="scan.js"></script></body></html>

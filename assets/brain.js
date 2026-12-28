@@ -77,6 +77,7 @@
       if ((m = /^(?:ouvre\s+)?(?:les\s+)?(?:reglages|parametres)(?:\s+(?:du|de|de la|des|d)?\s*(bluetooth|son|ecran|affichage|wifi|reseau|mises? a jour|applis?|applications?|souris|imprimantes?|batterie|fond d ecran))?$/.exec(hf))) return S('settings', m[1] || '');
       if ((m = /^(?:ecris|tape|note)\s+(?!sur\s|un message|a\s)(.+)$/.exec(hf))) return S('type', clean(ht.slice(hf.length - m[1].length)));
     }
+    if (/^(?:scanne|scanner|lis|lire|regarde|ouvre|prends|c est quoi|qu est ce que c est|analyse|verifie|ajoute)\s+(?:moi\s+)?(?:ce|cet|un|le|la|mon|les)?\s*(?:lecteur (?:de )?)?(?:qr ?codes?|q r codes?|qr|code qr|cure code|code snap|snapcode)(?:\s.*)?$/.test(f)) return { do: 'scan' };
     // le téléphone
     var TP = [['(?:montre|affiche|ouvre)(?: moi)? (?:mes |les )notifications', 'notifs'], ['(?:ouvre|affiche|montre)(?: moi)? (?:les )?(?:reglages|raccourcis) rapides', 'quick']];
     if (!hpc) for (pi = 0; pi < TP.length; pi++) if (new RegExp('^(?:' + TP[pi][0] + ')$').test(f)) return { do: 'press', move: TP[pi][1], pc: false };
@@ -208,7 +209,7 @@
     return { do: 'ask', text: clean(raw) };
   }
   // « ouvre Snap et monte le son » -> deux ordres, seulement si chaque morceau est vraiment un ordre
-  var ALONE = { open: 1, torch: 1, volume: 1, play: 1, likes: 1, pc: 1, pccmd: 1, timer: 1, alarm: 1, time: 1, date: 1, battery: 1, weather: 1, find: 1, site: 1, mode: 1, ps: 1, server: 1, press: 1, phone: 1, stop: 1, next: 1, messages: 1, listadd: 1, coin: 1, joke: 1 };
+  var ALONE = { open: 1, torch: 1, volume: 1, play: 1, likes: 1, pc: 1, pccmd: 1, timer: 1, alarm: 1, time: 1, date: 1, battery: 1, weather: 1, find: 1, site: 1, mode: 1, ps: 1, server: 1, press: 1, phone: 1, scan: 1, stop: 1, next: 1, messages: 1, listadd: 1, coin: 1, joke: 1 };
   function split(raw) {
     var one = understand(raw); if (one.do === 'reply' || one.do === 'find' || (one.do === 'timer' && one.label)) return [raw];
     var p = raw.split(/\s*(?:,\s*)?(?:\s(?:et puis|et après|et ensuite|puis|ensuite|et)\s)\s*/i).filter(Boolean); if (p.length < 2 || p.length > 5) return [raw];

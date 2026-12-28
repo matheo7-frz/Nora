@@ -2,7 +2,7 @@
 """Nora pour PC : réglages, lien chiffré avec le téléphone, commandes du PC. Fait par math_0235."""
 import ast, base64, ctypes, difflib, glob, hashlib, hmac, io, json, os, queue, re, secrets, shutil, socket, struct, subprocess, sys, threading, time, unicodedata, uuid, urllib.error, urllib.parse, urllib.request, webbrowser, zipfile
 
-CODE, NAME = 30, "4.4"
+CODE, NAME = 31, "4.5"
 LOGO = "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"
 UPDATE = "https://raw.githubusercontent.com/matheo7-frz/Nora/main/dist/"
 DISCORD_ID = "1586851358617636917"
@@ -132,6 +132,7 @@ def got(d):
         cfg["voices"] = d.get("voices") or []; ev.put(("mod", (d.get("module"), d.get("bg")))); ev.put(("fill", d.get("todo") or []))
     elif d.get("t") == "saved": cfg.pop("todo", None); save(); ev.put(("note", "C'est envoyé sur ton téléphone."))
     elif d.get("t") == "halt": turn[0] += 1
+    elif d.get("t") == "adb" and d.get("kind") in ("pairing", "connect") and str(d.get("port", "")).isdigit(): seen_adb[d["kind"]] = (str(d.get("name", ""))[:80], int(d["port"]), time.time())
     elif d.get("t") == "cmd": ev.put(("cmd", d))
     elif d.get("t") == "miss": ev.put(("miss", str(d.get("name", ""))[:60]))
     elif d.get("t") == "said": ev.put(("said", str(d.get("text", ""))))
@@ -536,6 +537,7 @@ TÉLÉPHONE
 Ouvre TikTok   Défile 14 TikTok   Like ce TikTok   Vidéo précédente   Abonne-toi   Ouvre les commentaires
 Appuie sur Suivant   Descends   Reviens en arrière   Retour à l'accueil   Montre mes applis ouvertes
 Montre mes notifications   Fais une capture d'écran   Verrouille mon téléphone   Prends une photo
+Scanne un QR code (elle dit d'où il vient, et ajoute sur Snap)
 Ouvre les réglages du bluetooth   Mets le wifi   Mets mon téléphone en vibreur   Fais sonner mon téléphone
 Allume la lampe   Monte le son   Mets un réveil à 7 heures   Mets un minuteur de 10 minutes
 
@@ -663,6 +665,114 @@ def scan(ip):
     for x in t: x.start()
     for x in t: x.join(90)
     return out
+# ---------- QR code et recherche du téléphone : pour l'installer sans rien recopier ----------
+def qr(text):
+    """QR code version 3, niveau L, pour un texte court (53 octets au plus). Rend une grille de 0 et de 1."""
+    d = text.encode(); assert len(d) <= 53
+    bits = "0100" + format(len(d), "08b") + "".join(format(x, "08b") for x in d) + "0000"; bits += "0" * (-len(bits) % 8)
+    cw = [int(bits[i:i + 8], 2) for i in range(0, len(bits), 8)][:55]; cw += [(0xEC, 0x11)[i % 2] for i in range(55 - len(cw))]
+    ex, lg, x = [0] * 512, [0] * 256, 1
+    for i in range(255): ex[i] = ex[i + 255] = x; lg[x] = i; x = x << 1 ^ (0x11D if x & 128 else 0)
+    g = [1]
+    for i in range(15):   # polynôme de correction d'erreurs
+        n = g + [0]
+        for j, c in enumerate(g): n[j + 1] ^= ex[lg[c] + i] if c else 0
+        g = n
+    r = cw + [0] * 15
+    for i in range(55):
+        if r[i]:
+            h = lg[r[i]]
+            for j, c in enumerate(g): r[i + j] ^= ex[h + lg[c]]
+    stream = "".join(format(c, "08b") for c in cw + r[55:]) + "0" * 7
+    n = 29; m = [[None] * n for _ in range(n)]
+    def finder(y, x):
+        for a in range(-1, 8):
+            for b in range(-1, 8):
+                if 0 <= y + a < n and 0 <= x + b < n: m[y + a][x + b] = int(0 <= a < 7 and 0 <= b < 7 and (a in (0, 6) or b in (0, 6) or (1 < a < 5 and 1 < b < 5)))
+    finder(0, 0); finder(0, n - 7); finder(n - 7, 0)
+    for a in range(-2, 3):
+        for b in range(-2, 3): m[22 + a][22 + b] = int(max(abs(a), abs(b)) != 1)
+    for i in range(8, n - 8): m[6][i] = m[i][6] = 1 - i % 2
+    f = 0b01 << 3; e = f << 10   # niveau L, masque 0
+    for i in range(14, 9, -1):
+        if e >> i & 1: e ^= 0x537 << (i - 10)
+    f = (f << 10 | e) ^ 0x5412; F = [f >> i & 1 for i in range(15)]
+    for i in range(15):
+        y, x = (i, 8) if i < 6 else (i + 1, 8) if i < 8 else (n - 15 + i, 8); m[y][x] = F[i]
+        y, x = (8, n - 1 - i) if i < 8 else (8, 7) if i == 8 else (8, 14 - i); m[y][x] = F[i]
+    m[n - 8][8] = 1; k = 0; x = n - 1; up = True
+    while x > 0:
+        if x == 6: x -= 1
+        for y in (range(n - 1, -1, -1) if up else range(n)):
+            for c in (x, x - 1):
+                if m[y][c] is None: m[y][c] = int(stream[k]) ^ int((y + c) % 2 == 0); k += 1
+        up = not up; x -= 2
+    return m
+seen_adb = {}   # ce que Nora voit depuis le téléphone lui-même
+def mdns(kind, wait=1.2):
+    """Demande au réseau de la maison qui propose « pairing » ou « connect » : {nom: "ip:port"}."""
+    svc = "_adb-tls-%s._tcp.local" % kind; q = struct.pack(">6H", 0, 0, 1, 0, 0, 0) + b"".join(bytes([len(p)]) + p.encode() for p in svc.split(".")) + b"\0" + struct.pack(">2H", 12, 0x8001); out, socks = {}, []
+    ips = {""}
+    try: ips |= {a for a in socket.gethostbyname_ex(socket.gethostname())[2] if not a.startswith("127.")}
+    except OSError: pass
+    for a in ips:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(.15)
+        try:
+            if a: s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(a)); s.bind((a, 0))
+            s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 4); s.sendto(q, ("224.0.0.251", 5353)); socks.append(s)
+        except OSError: s.close()
+    end = time.time() + wait
+    while time.time() < end and socks:
+        for s in socks:
+            try: d, w = s.recvfrom(9000)
+            except OSError: continue
+            try: out.update({n: "%s:%d" % (w[0], p) for n, p in srv(d, svc)})
+            except (IndexError, struct.error, UnicodeDecodeError): pass
+    for s in socks: s.close()
+    return out
+def srv(d, svc):
+    def name(i, depth=0):
+        o = []; end = None
+        while True:
+            c = d[i]
+            if c == 0: i += 1; break
+            if c >= 192:
+                if depth > 10: raise IndexError
+                o += name((c & 63) << 8 | d[i + 1], depth + 1)[0]; i += 2; break
+            o.append(d[i + 1:i + 1 + c].decode()); i += 1 + c
+        return o, i
+    _, _, nq, a, b, c = struct.unpack(">6H", d[:12]); i = 12; out = []
+    for _ in range(nq): i = name(i)[1] + 4
+    for _ in range(a + b + c):
+        n, i = name(i); t, _, _, l = struct.unpack(">2HIH", d[i:i + 10]); i += 10
+        if t == 33 and ".".join(n[1:]).lower() == svc: out.append((n[0], struct.unpack(">H", d[i + 4:i + 6])[0]))
+        i += l
+    return out
+def adb_find(kind, name=None):
+    """Trois façons de trouver le téléphone : le réseau, l'outil de Google, et Nora sur le téléphone."""
+    got_ = mdns(kind)
+    for n, a in re.findall(r"(?m)^(\S+)\s+_adb-tls-%s\._tcp\.?\s+(\d+\.\d+\.\d+\.\d+:\d+)" % kind, adb("mdns", "services", t=15)): got_.setdefault(n, a)
+    t = seen_adb.get(kind)
+    if t and time.time() - t[2] < 300 and cfg.get("ip"): got_.setdefault(t[0], "%s:%d" % (cfg["ip"], t[1]))
+    return got_.get(name) if name else next(iter(got_.values()), None)
+def by_qr(name, pw, say):
+    say("Vise le QR code avec le téléphone : Débogage sans fil, « Associer l'appareil avec un code QR »."); end = time.time() + 240; a = None
+    while not a and time.time() < end and not qr_stop.is_set(): a = adb_find("pairing", name)
+    if qr_stop.is_set(): raise OSError("annulé")
+    if not a: raise OSError("je n'ai pas vu le téléphone. Vérifie qu'il est sur le wifi de la maison")
+    say("Téléphone trouvé ! Je l'associe…"); o = adb("pair", a, pw, t=40)
+    if "Successfully paired" not in o: raise OSError("le téléphone a refusé. Ferme cette fenêtre et recommence")
+    link_up(a.split(":")[0], say)
+def link_up(ip, say):
+    say("C'est associé ! Je me connecte…")
+    for _ in range(12):
+        if ready(): return
+        c = adb_find("connect")
+        if c: adb("connect", c, t=20)
+        if ready(): return
+        time.sleep(1)
+    by_wifi(ip + ":1", "", say)
+qr_stop = threading.Event()
 def by_wifi(addr, code, say):
     """Débogage sans fil d'Android 11 et plus : le téléphone affiche une adresse et un code."""
     ip = addr.split(":")[0]
@@ -688,7 +798,13 @@ def cable_(wifi=None):
     try:
         tools(say)
         ADB_ENV.pop("ANDROID_SERIAL", None); adb("kill-server", t=15); adb("start-server", t=30)
-        if wifi: by_wifi(wifi[0], wifi[1], say)
+        if wifi and wifi[0] == "qr": by_qr(wifi[1], wifi[2], say); wifi = (cfg.get("ip") or "", "")
+        elif wifi and not wifi[0]:
+            say("Je cherche le téléphone…"); a = None; end = time.time() + 25
+            while not a and time.time() < end: a = adb_find("pairing")
+            if not a: raise OSError("je ne vois pas la fenêtre du code sur le téléphone. Essaie plutôt le QR code")
+            wifi = (a, wifi[1]); by_wifi(a, wifi[1], say)
+        elif wifi: by_wifi(wifi[0], wifi[1], say)
         say("Je cherche ton téléphone…"); end = time.time() + 60; told = ""; tries = 0; now = ""
         while True:
             l = phones(); ok = [x[0] for x in l if x[1] == "device"]
@@ -1213,20 +1329,36 @@ def main():
     button(dsRow, "Enregistrer", bt_ok, True).pack(side="left", padx=(0, px(8))); button(dsRow, "Ouvrir la page du bot", lambda: webbrowser.open("https://discord.com/developers/applications/%s/bot" % DISCORD_ID)).pack(side="left")
     hint(dsPage, "Sur cette page, touche « Réinitialiser le jeton », copie-le et colle-le ici. Il reste chiffré sur ce PC. Ne le montre à personne, même pas en photo.", 4)
     ms = pages["Messages"]; mst = tk.Label(ms, text="Module pas encore installé", font=F(12, "bold"), bg=BG, fg=INK); mst.pack(anchor="w", padx=px(24), pady=(px(12), 0))
-    hint(ms, "Pour lire tes messages et annoncer tes appels, il faut un module installé par câble. Sur le téléphone : Paramètres, À propos, touche 7 fois « Numéro de build » (ou « Version »), puis active « Débogage USB » dans les options pour les développeurs. Branche le câble, puis clique.", 4)
+    hint(ms, "Pour lire tes messages et annoncer tes appels, et appuyer sur les boutons, il faut deux petits modules. Le plus facile : le QR code. Si « Débogage sans fil » n'existe pas sur le téléphone : Paramètres, À propos, touche 7 fois « Numéro de build ».", 4)
     cb = tk.Label(ms, text="Ça autorise Nora à : lire les notifications, voir l'écran et appuyer sur les boutons quand tu le demandes (jamais dans les banques, paiements et réglages), ouvrir une appli quand elle n'est pas à l'écran, et rester active en veille.", font=F(10), bg=BG, fg=DIM, wraplength=px(500), justify="left"); cb.pack(anchor="w", padx=px(24), pady=(0, px(6)))
-    button(ms, "Installer par câble", lambda: threading.Thread(target=cable, daemon=True).start(), True).pack(anchor="w", padx=px(24), pady=(0, px(8)))
+    def by_code():
+        if cabling.locked(): return cb.config(text="Une installation est déjà en cours, attends un peu.", fg=AMB)
+        nm, pw = "nora-" + secrets.token_hex(3), secrets.token_hex(5); g = qr("WIFI:T:ADB;S:%s;P:%s;;" % (nm, pw)); qr_stop.clear(); tell({"t": "dev"})
+        w = qrw[0] = tk.Toplevel(r); w.title("Installer les mains de Nora"); w.configure(bg=BG); w.attributes("-topmost", True); z = px(9); q = 4
+        tk.Label(w, text="Vise ce QR code avec ton téléphone", font=F(15, "bold"), bg=BG, fg=INK).pack(padx=px(28), pady=(px(18), px(4)))
+        tk.Label(w, text="1. Sur le téléphone, ouvre « Débogage sans fil » et active-le.\n2. Touche « Associer l'appareil avec un code QR ».\n3. Vise ce carré. C'est tout.", font=F(11), bg=BG, fg=INK, justify="left").pack(padx=px(28), pady=(0, px(10)))
+        c = tk.Canvas(w, width=(29 + 2 * q) * z, height=(29 + 2 * q) * z, bg="#ffffff", highlightthickness=0); c.pack(padx=px(28))
+        for y, l in enumerate(g):
+            for x, v in enumerate(l):
+                if v: c.create_rectangle((x + q) * z, (y + q) * z, (x + q + 1) * z, (y + q + 1) * z, fill="#000000", width=0)
+        qrl[0] = tk.Label(w, text="J'attends ton téléphone…", font=F(11, "bold"), bg=BG, fg=AMB, wraplength=px(330)); qrl[0].pack(padx=px(28), pady=px(14))
+        def bye(): qr_stop.set(); w.destroy()
+        w.protocol("WM_DELETE_WINDOW", bye); threading.Thread(target=cable, args=(("qr", nm, pw),), daemon=True).start()
+    qrw, qrl = [None], [None]
+    button(ms, "Installer avec un QR code (facile)", by_code, True).pack(anchor="w", padx=px(24), pady=(0, px(8)))
+    button(ms, "Installer par câble", lambda: threading.Thread(target=cable, daemon=True).start()).pack(anchor="w", padx=px(24), pady=(0, px(8)))
     wf = tk.Frame(ms, bg=BG); wf.pack(fill="x", padx=px(24), pady=(0, px(2)))
     tk.Label(wf, text="Adresse", font=F(10), bg=BG, fg=DIM).pack(side="left"); wa = entry(wf, 21); wa.pack(side="left", padx=px(6), ipady=px(4)); tk.Label(wf, text="Code", font=F(10), bg=BG, fg=DIM).pack(side="left"); wc = entry(wf, 8); wc.pack(side="left", padx=px(6), ipady=px(4))
     def by_air():
         a, c = re.sub(r"\s", "", wa.get()), re.sub(r"\D", "", wc.get())
         if re.fullmatch(r"\d{5}", a) and cfg.get("ip"): a = "%s:%s" % (cfg["ip"], a)
         cb.config(text="Je commence…", fg=AMB)
+        if not a and len(c) == 6: return threading.Thread(target=cable, args=(("", c),), daemon=True).start()
         if not re.fullmatch(r"\d+\.\d+\.\d+\.\d+:\d+", a): return cb.config(text="L'adresse ressemble à 192.168.1.20:37123, avec les deux-points et le numéro à la fin.", fg=RED)
         if c and len(c) != 6: return cb.config(text="Le code fait 6 chiffres.", fg=RED)
         threading.Thread(target=cable, args=((a, c),), daemon=True).start()
     button(wf, "Installer par wifi", by_air).pack(side="left")
-    hint(ms, "Par wifi : Options pour les développeurs, Débogage sans fil, Associer avec un code. Recopie l'adresse et le code affichés.", 2)
+    hint(ms, "Autre façon : « Associer avec un code » sur le téléphone, tape seulement le code à 6 chiffres et laisse Adresse vide.", 2)
     M = {}
     for k, t, d in (("readMsgs", "Lire mes messages à voix haute", 1), ("readCalls", "Dire qui m'appelle", 1), ("dnd", "Se taire quand le téléphone est en « Ne pas déranger »", 0)): M[k] = tk.IntVar(value=d); box(ms, t, M[k])
     hint(ms, "Applis à ne pas lire, séparées par une virgule :", 8); sk = entry(ms); sk.pack(fill="x", padx=px(24), ipady=px(5))
@@ -1330,7 +1462,9 @@ def main():
                     if d: say("À finir sur le téléphone : " + ", ".join(d) + ".")
                 elif k == "said": wrote("nora", d)
                 elif k == "mod": mst.config(text="Module installé, tout est prêt" if d[0] else "Module pas encore installé", fg=MINT if d[0] else INK)
-                elif k == "cable": cb.config(text=d[0], fg=RED if d[1] else AMB)
+                elif k == "cable":
+                    cb.config(text=d[0], fg=RED if d[1] else AMB)
+                    if qrw[0] and qrw[0].winfo_exists(): qrl[0].config(text=d[0], fg=RED if d[1] else MINT if d[0].startswith("C'est installé") else AMB)
                 elif k == "miss" and flat(d) not in flat(al.get("1.0", "end")): al.insert("end", ("" if al.get("1.0", "end").strip() == "" else "\n") + d + " = "); say("Je n'ai pas reconnu « %s ». Va dans Applis et écris le vrai nom après le signe =." % d)
                 elif k == "ps": psl.config(text=d[0], fg=RED if d[1] else MINT)
                 elif k == "page": tab(d)

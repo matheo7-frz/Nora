@@ -19,6 +19,7 @@ public class Hands extends AccessibilityService {
             if ("whatsapp".equals(t)) { whatsapp(d, 0); return; }
             if ("halt".equals(t)) { turn++; d.done(1); return; }
             if ("notifs".equals(t) || "quick".equals(t)) { d.done(performGlobalAction("quick".equals(t) ? GLOBAL_ACTION_QUICK_SETTINGS : GLOBAL_ACTION_NOTIFICATIONS) ? 1 : 2); return; }
+            if ("addsnap".equals(t)) { addSnap(d, 0); return; }
             if ("chat".equals(t)) { org.json.JSONObject o = new org.json.JSONObject(q); chat(d, o.getString("pkg"), o.getString("open"), o.getString("text"), Safe.flat(o.optString("who")), 0, false); return; }
             if ("recents".equals(t)) { d.done(performGlobalAction(GLOBAL_ACTION_RECENTS) ? 1 : 2); return; }
             if ("lock".equals(t) || "shot".equals(t)) { d.done(Build.VERSION.SDK_INT >= 28 && performGlobalAction("lock".equals(t) ? 8 : 9) ? 1 : 2); return; }
@@ -84,6 +85,15 @@ public class Hands extends AccessibilityService {
             }
         } catch (Exception e) {}
         final boolean was = now; if (n > 18) { d.done(2); return; } h.postDelayed(new Runnable() { public void run() { chat(d, pkg, open, text, who, n + 1, was); } }, 600);
+    }
+    /** Attend le profil Snapchat que Nora vient d'ouvrir et touche Ajouter, une seule fois. */
+    void addSnap(final Done d, final int n) {
+        try { AccessibilityNodeInfo r = getRootInActiveWindow();
+            if (r != null && n > 1 && "com.snapchat.android".contentEquals(String.valueOf(r.getPackageName()))) {
+                for (String o : new String[]{"ajouter", "ajouter un ami", "ajouter comme ami", "accepter", "add", "add friend", "accept"}) { AccessibilityNodeInfo b = exact(r, o); if (b != null && click(b)) { d.done(1); return; } }
+                if (n > 4) for (String o : new String[]{"ajoute", "ajoutee", "added", "discuter", "chat"}) if (exact(r, o) != null) { d.done(6); return; }
+            } } catch (Exception e) {}
+        if (n > 16) { d.done(2); return; } h.postDelayed(new Runnable() { public void run() { addSnap(d, n + 1); } }, 600);
     }
     void push(final Done d, final String pkg, final String text, final int n) {
         try {

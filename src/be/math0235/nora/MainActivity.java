@@ -42,6 +42,7 @@ public class MainActivity extends Activity {
 
     static MainActivity me; long googleOff;
     // ---------- module « Nora Messages » (même signature que Nora, installé par câble) ----------
+    volatile boolean watching; static final Set<String> SHORTS = new HashSet<String>(Arrays.asList("bit.ly", "tinyurl.com", "t.co", "is.gd", "cutt.ly", "ow.ly", "rb.gy", "shorturl.at", "tiny.cc", "qr.link", "buff.ly", "rebrand.ly", "urlz.fr", "qrco.de", "q-r.to", "qr.ae", "l.ead.me", "me-qr.com"));
     static final String LINK = "be.math0235.nora.LINK", MOD = "be.math0235.nora.messages";
     final LinkedHashMap<String, JSONObject> msgs = new LinkedHashMap<String, JSONObject>();
     final BroadcastReceiver events = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) {
@@ -109,6 +110,12 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String u) { return true; }
             @Override public void onPageFinished(WebView v, String u) { pageOk = true; oauth(getIntent()); }
         });
+        // caméra du lecteur de QR codes : seulement pour la page de Nora, jamais pour un site
+        web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onPermissionRequest(final PermissionRequest q) { runOnUiThread(new Runnable() { public void run() { String[] v = {PermissionRequest.RESOURCE_VIDEO_CAPTURE}; if ("file".equals(q.getOrigin().getScheme()) && Arrays.asList(q.getResources()).contains(v[0]) && checkSelfPermission(Manifest.permission.CAMERA) == 0) q.grant(v); else q.deny(); } }); }
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) { if (picked != null) picked.onReceiveValue(null); picked = cb; try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), 9); return true; } catch (Exception e) { picked = null; return false; } }
+        });
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
 
         player = remote(null);
@@ -166,7 +173,10 @@ public class MainActivity extends Activity {
         if (tts != null) tts.shutdown();
         web.destroy(); sc.destroy(); player.destroy(); web = null; net.shutdownNow(); super.onDestroy();
     }
+    ValueCallback<Uri[]> picked;
+    @Override protected void onActivityResult(int c, int r, Intent d) { if (c != 9 || picked == null) return; picked.onReceiveValue(r == RESULT_OK && d != null && d.getData() != null ? new Uri[]{d.getData()} : null); picked = null; }
     @Override public void onBackPressed() {
+        if (web.getVisibility() == View.VISIBLE) { web.evaluateJavascript("scanClose()", new ValueCallback<String>() { public void onReceiveValue(String v) { if (!"true".equals(v)) moveTaskToBack(true); } }); return; }
         if (web.getVisibility() != View.VISIBLE) { if (sc.canGoBack()) sc.goBack(); else closeLogin(); } else moveTaskToBack(true);
     }
     @Override protected void onNewIntent(Intent i) {
@@ -194,7 +204,7 @@ public class MainActivity extends Activity {
         PackageInstaller.Session s = pi.openSession(id); OutputStream o = s.openWrite("nora", 0, b.length); o.write(b); s.fsync(o); o.close();
         s.commit(android.app.PendingIntent.getActivity(MainActivity.this, 7, new Intent(MainActivity.this, MainActivity.class).setAction("nora.install"), Build.VERSION.SDK_INT >= 31 ? 0x02000000 : 0).getIntentSender()); s.close();
     } catch (Exception e) { emit("upd", obj("err", "La mise à jour a raté (" + e.getMessage() + ").")); } } }); }
-    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { if (c == 7) { emit("smsperm", r.length > 0 && r[0] == 0 ? "1" : "0"); return; } emit("mic", r.length > 0 && r[0] == 0 ? "1" : "0"); }
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { if (c == 8) { emit("cam", r.length > 0 && r[0] == 0 ? "1" : "0"); return; } if (c == 7) { emit("smsperm", r.length > 0 && r[0] == 0 ? "1" : "0"); return; } emit("mic", r.length > 0 && r[0] == 0 ? "1" : "0"); }
 
     // ---------- Discord (connexion officielle, dans le navigateur) ----------
     void oauth(Intent i) {
@@ -402,9 +412,38 @@ public class MainActivity extends Activity {
             return go(new Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, hh).putExtra(AlarmClock.EXTRA_MINUTES, mm).putExtra(AlarmClock.EXTRA_MESSAGE, "Nora").putExtra(AlarmClock.EXTRA_SKIP_UI, true));
         }
         boolean go(Intent i) { try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (Exception e) { return false; } }
+        /** Pendant l'installation des modules : dit à Nora PC sur quel port ce téléphone attend. Rien d'autre, pendant 5 minutes. */
+        @JavascriptInterface public void adbWatch() { ui(new Runnable() { public void run() {
+            final android.net.nsd.NsdManager m = (android.net.nsd.NsdManager) getSystemService(NSD_SERVICE); if (m == null || watching) return; watching = true;
+            for (final String kind : new String[]{"pairing", "connect"}) try {
+                final android.net.nsd.NsdManager.DiscoveryListener l = new android.net.nsd.NsdManager.DiscoveryListener() {
+                    public void onServiceFound(final android.net.nsd.NsdServiceInfo s) { look(s, 0); }
+                    void look(final android.net.nsd.NsdServiceInfo s, final int n) { try { m.resolveService(s, new android.net.nsd.NsdManager.ResolveListener() {
+                        public void onServiceResolved(android.net.nsd.NsdServiceInfo r) { boolean me = false; try { me = r.getHost() != null && NetworkInterface.getByInetAddress(r.getHost()) != null; } catch (Exception e) {} if (me) emit("adb", obj("kind", kind, "name", r.getServiceName(), "port", r.getPort())); }
+                        public void onResolveFailed(android.net.nsd.NsdServiceInfo x, int e) { if (n < 4) h.postDelayed(new Runnable() { public void run() { look(s, n + 1); } }, 700); } }); } catch (Exception e) {} }
+                    public void onServiceLost(android.net.nsd.NsdServiceInfo s) {} public void onDiscoveryStarted(String t) {} public void onDiscoveryStopped(String t) {} public void onStartDiscoveryFailed(String t, int e) {} public void onStopDiscoveryFailed(String t, int e) {}
+                };
+                m.discoverServices("_adb-tls-" + kind + "._tcp", android.net.nsd.NsdManager.PROTOCOL_DNS_SD, l);
+                h.postDelayed(new Runnable() { public void run() { watching = false; try { m.stopServiceDiscovery(l); } catch (Exception e) {} } }, 300000);
+            } catch (Exception e) {}
+        } }); }
+        @JavascriptInterface public boolean camOk() { return checkSelfPermission(Manifest.permission.CAMERA) == 0; }
+        @JavascriptInterface public void askCam() { requestPermissions(new String[]{Manifest.permission.CAMERA}, 8); }
+        @JavascriptInterface public void buzz() { try { ((Vibrator) getSystemService(VIBRATOR_SERVICE)).vibrate(60); } catch (Exception e) {} }
+        @JavascriptInterface public void copy(final String t, final boolean secret) { ui(new Runnable() { public void run() { ClipData c = ClipData.newPlainText("Nora", t); if (secret && Build.VERSION.SDK_INT >= 33) try { PersistableBundle b = new PersistableBundle(); b.putInt("android.content.extra.IS_SENSITIVE", 1); ClipDescription.class.getMethod("setExtras", PersistableBundle.class).invoke(c.getDescription(), b); } catch (Exception e) {} ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(c); } }); }
+        /** Demande à un site de liens raccourcis où il mène, sans ouvrir la page finale. */
+        @JavascriptInterface public void unshort(final String url) { net.execute(new Runnable() { public void run() {
+            String u = url; boolean ok = false;
+            try { for (int n = 0; n < 5; n++) {
+                String host = new URL(u).getHost().toLowerCase(Locale.ROOT).replaceFirst("^www\\.", ""); if (!SHORTS.contains(host)) { ok = true; break; }
+                HttpURLConnection c = (HttpURLConnection) new URL(u.replaceFirst("^http:", "https:")).openConnection(); c.setInstanceFollowRedirects(false); c.setRequestMethod("HEAD"); c.setConnectTimeout(6000); c.setReadTimeout(6000); String l = c.getHeaderField("Location"); c.disconnect(); if (l == null) break; u = new URL(new URL(u), l).toString();
+            } } catch (Exception e) {}
+            emit("short", ok ? u : "");
+        } }); }
         @JavascriptInterface public boolean ringer(String k) { try { am.setRingerMode("ring".equals(k) ? AudioManager.RINGER_MODE_NORMAL : AudioManager.RINGER_MODE_VIBRATE); return true; } catch (Exception e) { return false; } }
         /** Ouvre une page de réglages d'Android, ou l'appareil photo. */
         @JavascriptInterface public boolean settings(String k) {
+            if ("dev".equals(k)) { Bundle b = new Bundle(); b.putString(":settings:fragment_args_key", "toggle_adb_wireless"); return go(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).putExtra(":settings:fragment_args_key", "toggle_adb_wireless").putExtra(":settings:show_fragment_args", b)) || go(new Intent(Settings.ACTION_SETTINGS)); }
             String a = "camera".equals(k) ? MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA : "bluetooth".equals(k) ? Settings.ACTION_BLUETOOTH_SETTINGS : "wifi".equals(k) ? Settings.ACTION_WIFI_SETTINGS : k.contains("avion") ? Settings.ACTION_AIRPLANE_MODE_SETTINGS : "gps".equals(k) || "localisation".equals(k) ? Settings.ACTION_LOCATION_SOURCE_SETTINGS : "ecran".equals(k) || "luminosite".equals(k) ? Settings.ACTION_DISPLAY_SETTINGS : "son".equals(k) ? Settings.ACTION_SOUND_SETTINGS : "batterie".equals(k) ? Intent.ACTION_POWER_USAGE_SUMMARY : k.startsWith("appli") ? Settings.ACTION_APPLICATION_SETTINGS : "stockage".equals(k) ? Settings.ACTION_INTERNAL_STORAGE_SETTINGS : k.startsWith("partage") ? Settings.ACTION_WIRELESS_SETTINGS : Settings.ACTION_SETTINGS;
             return go(new Intent(a)) || go(new Intent(Settings.ACTION_SETTINGS));
         }
