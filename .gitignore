@@ -3,6 +3,7 @@ out/
 test/x/
 test/*.png
 test/*.py
+!test/win.py
 /Nora.apk
 __pycache__/
 *.zip

@@ -1,0 +1,19 @@
+"""Essai sur un vrai Windows : Nora trouve un bouton d'une fenêtre et clique dessus."""
+import ctypes, importlib.machinery, importlib.util, os, subprocess, sys, time, tempfile
+l = importlib.machinery.SourceFileLoader('n', 'pc/Nora.pyw'); n = importlib.util.module_from_spec(importlib.util.spec_from_loader('n', l)); l.exec_module(n)
+ps = '''Add-Type -AssemblyName System.Windows.Forms; $f=New-Object Windows.Forms.Form; $f.Text='Essai Nora'; $f.TopMost=$true; $y=10
+foreach($t in 'Suivant','Se déconnecter','Payer 12'){$b=New-Object Windows.Forms.Button; $b.Text=$t; $b.Top=$y; $b.Left=20; $b.Width=160; $y+=40; $b.Add_Click({Add-Content -Encoding utf8 $env:OUT $this.Text}); $f.Controls.Add($b)}
+[void]$f.ShowDialog()'''
+out = os.path.join(tempfile.gettempdir(), 'clics.txt'); sc = os.path.join(tempfile.gettempdir(), 'f.ps1'); open(sc, 'w', encoding='utf-8-sig').write(ps); open(out, 'w').close()
+p = subprocess.Popen(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', sc], env=dict(os.environ, OUT=out)); u = ctypes.windll.user32
+u.FindWindowW.restype = ctypes.c_void_p; w = None
+for _ in range(60):
+    w = u.FindWindowW(None, 'Essai Nora')
+    if w: break
+    time.sleep(.5)
+time.sleep(2); n.key(0x86); u.SetForegroundWindow(ctypes.c_void_p(w)); time.sleep(1); u.GetForegroundWindow.restype = ctypes.c_void_p
+print('fenêtre', w, 'devant', u.GetForegroundWindow() == w)
+r = [n.press('{"q":"suivant"}'), n.tap(w, n.hang_rate, 'rien'), n.press('{"q":"payer"}'), n.press('{"q":"zzz"}')]; time.sleep(1)
+c = open(out, encoding='utf-8-sig').read().split('\n'); print(r); print('clics reçus :', c); print('Discord absent :', n.discord_window(), '|', n.dcall('hang')); print('protection dpapi :', n.dpapi(n.dpapi(b'abc', True), False) == b'abc'); p.kill()
+assert 'Suivant' in c and 'Se déconnecter' in c and not any('Payer' in x for x in c), 'raté'
+print('TOUT BON')

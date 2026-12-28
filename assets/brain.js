@@ -47,6 +47,13 @@
 
     // « ouvre-moi », « mets-nous » : on enlève le petit mot
     m = /^((?:ouvre|lance|mets|allume|cherche|demarre|ferme|trouve|affiche)\s+)(?:moi|nous)\s+/.exec(f); if (m) { t = t.slice(0, m[1].length) + t.slice(m[0].length); f = f.slice(0, m[1].length) + f.slice(m[0].length); }
+    // appels Discord sur le PC : « coupe l'appel Discord sur mon PC », « coupe mon micro »
+    var AZ = '(?:\\s+(?:de|du|d|sur|dans)?\\s*(?:mon\\s+|le\\s+|l\\s+)?(?:discord|pc|p c|ordi|ordinateur))*$', CA = '(?:l |mon |le |cet |un )?(?:appel|appelle|vocal|salon vocal|communication|conversation vocale)';
+    if (new RegExp('^(?:coupe|couper|raccroche|raccrocher|quitte|quitter|termine|terminer|arrete|arreter|ferme|fermer|stoppe|deconnecte|deconnecte moi|mets fin a)\\s+(?:de\\s+|du\\s+|a\\s+)?' + CA + AZ).test(f) || new RegExp('^(?:raccroche|raccrocher)' + AZ).test(f)) return { do: 'pccmd', c: 'dcall', a: 'hang' };
+    if (new RegExp('^(?:coupe|couper|mute|muter|desactive|remets|remettre|reactive|active|rallume|allume|ouvre)\\s+(?:mon |le )?(?:micro|microphone)' + AZ).test(f)) return { do: 'pccmd', c: 'dcall', a: 'mute' };
+    if (new RegExp('^(?:mets moi en sourdine|coupe (?:mon |le )casque|mets (?:mon |le )casque en sourdine|sourdine)' + AZ).test(f)) return { do: 'pccmd', c: 'dcall', a: 'deaf' };
+    if (new RegExp('^(?:(?:decroche|decrocher)(?:\\s+' + CA + ')?|(?:accepte|accepter|prends|prendre|reponds a|repondre a)\\s+' + CA + ')' + AZ).test(f)) return { do: 'pccmd', c: 'dcall', a: 'take' };
+    if (new RegExp('^(?:refuse|refuser|rejette|ignore)\\s+' + CA + AZ).test(f)) return { do: 'pccmd', c: 'dcall', a: 'deny' };
     // les mains : « appuie sur Envoyer », « descends », « reviens en arrière »
     var hp = /\s+(?:sur|depuis|dans)\s+(?:mon\s+|le\s+|l\s+)?(?:pc|p c|ordi|ordinateur)$/.exec(f), hf = hp ? f.slice(0, hp.index) : f, ht = hp ? t.slice(0, hp.index) : t, hpc = !!hp;
     if ((m = /^(?:appuie|appuyer|appuies|clique|cliquer|tape|touche|presse)\s+(?:sur\s+)?(?:le\s+|la\s+|l\s+)?(?:(?:bouton|touche|icone)\s+)?(?:(?:de|du|d)\s+)?(.+)$/.exec(hf))) return { do: 'press', q: clean(ht.slice(hf.length - m[1].length)), pc: hpc };
