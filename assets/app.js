@@ -427,13 +427,26 @@ function press(i) {
   if (i.pc) return pcDo('press', JSON.stringify({ q: i.q || '', move: i.move || '', n: i.n || 0, wait: i.wait || 0 }));
   if (!N.handsOn()) return say("Il me faut mes mains. Je t'ouvre l'installation.", function () { modules(); });
   if (N.locked()) return say("Déverrouille d'abord ton téléphone.");
+  // Nora est à l'écran : elle ouvre d'abord l'appli dont tu parles, puis agit dedans
+  if (front && !/^(home|recents|notifs|quick|lock|shot)$/.test(i.move || '')) {
+    var said_ = B.flat($('you').textContent), ap = VIDEO.filter(function (v) { return v[0].test(said_); })[0], has_ = (parse(N.apps()) || []).map(function (x) { return x.pkg; });
+    if (!ap && !i.move) return say("Ouvre d'abord l'appli, puis dis-moi sur quoi appuyer.");
+    ap = ap || VIDEO.filter(function (v) { return v[1] === get('_video', VIDEO[0][1]); })[0]; if (has_.indexOf(ap[1]) < 0) return say("Je ne trouve pas " + ap[2] + ' sur ton téléphone.');
+    set('_video', ap[1]); if (i.move === 'swipe') look('think', 'Je défile sur ' + ap[2]); N.openApp(ap[1]); pressTry = 4; pressAct = i; return setTimeout(pressNow, 3500);
+  }
+  pressTry = 0; pressAct = i; pressNow();
+}
+var VIDEO = [[/tik ?tok/, 'com.zhiliaoapp.musically', 'TikTok'], [/insta|reel/, 'com.instagram.android', 'Instagram'], [/you ?tube|short/, 'com.google.android.youtube', 'YouTube'], [/snap/, 'com.snapchat.android', 'Snapchat'], [/facebook/, 'com.facebook.katana', 'Facebook']], pressTry = 0, pressAct = null;
+function pressNow() { var i = pressAct; if (!i) return;
   N.hands(i.move || 'press', i.move === 'swipe' ? (i.n || 1) + ',' + (i.wait || 0) : i.q || '');
 }
 function handed(d) {
-  if (d.t === 'halt') return;
+  if (d.t === 'halt') { pressTry = 0; return; }
+  if (pressTry > 0 && d.code !== 1 && d.code !== 6 && d.t !== 'whatsapp' && d.t !== 'chat' && d.t !== 'addsnap') { pressTry--; return setTimeout(pressNow, 1500); } // l'appli n'est pas encore ouverte
+  pressTry = 0;
   if (d.t === 'addsnap') return say(d.code === 1 ? "C'est fait, je l'ai ajouté sur Snap." : d.code === 6 ? 'Vous êtes déjà amis sur Snap.' : d.code === 5 || d.code === 0 ? "Voilà son profil. Touche Ajouter : mes mains ne sont pas activées." : "Voilà son profil, mais je n'ai pas trouvé le bouton Ajouter.");
   var NAMES = { like: "C'est liké.", follow: "C'est fait, tu es abonné.", comments: 'Voilà les commentaires.', fav: "C'est dans tes favoris.", play: "C'est fait.", lock: '', shot: 'Capture faite.', notifs: 'Voilà.', quick: 'Voilà.' };
-  if (d.t === 'swipe' && d.code === 1) { $('nora').textContent = 'Je défile. Dis stop pour arrêter.'; return idle(); }
+  if (d.t === 'swipe' && d.code === 1) { $('nora').textContent = 'Je défile. Dis « Dis Nora, stop » pour arrêter.'; return idle(); }
   if (d.code === 1 && d.t === 'lock') return idle();
   if (d.code === 1 && NAMES[d.t]) return say(NAMES[d.t]);
   if (d.code === 6) return say("C'était déjà fait.");
