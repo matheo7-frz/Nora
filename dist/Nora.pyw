@@ -2,7 +2,7 @@
 """Nora pour PC : réglages, lien chiffré avec le téléphone, commandes du PC. Fait par math_0235."""
 import ast, base64, ctypes, difflib, glob, hashlib, hmac, io, json, os, queue, re, secrets, shutil, socket, struct, subprocess, sys, threading, time, unicodedata, uuid, urllib.error, urllib.parse, urllib.request, webbrowser, zipfile
 
-CODE, NAME = 28, "4.2"
+CODE, NAME = 29, "4.3"
 LOGO = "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"
 UPDATE = "https://raw.githubusercontent.com/matheo7-frz/Nora/main/dist/"
 DISCORD_ID = "1586851358617636917"
@@ -131,6 +131,7 @@ def got(d):
         if not cfg.get("todo"): cfg["set"] = {k: v for k, v in d["v"].items() if isinstance(v, str)}; save()
         cfg["voices"] = d.get("voices") or []; ev.put(("mod", (d.get("module"), d.get("bg")))); ev.put(("fill", d.get("todo") or []))
     elif d.get("t") == "saved": cfg.pop("todo", None); save(); ev.put(("note", "C'est envoyé sur ton téléphone."))
+    elif d.get("t") == "halt": turn[0] += 1
     elif d.get("t") == "cmd": ev.put(("cmd", d))
     elif d.get("t") == "miss": ev.put(("miss", str(d.get("name", ""))[:60]))
     elif d.get("t") == "said": ev.put(("said", str(d.get("text", ""))))
@@ -285,18 +286,54 @@ def fits(want, have):
 NOPAY = r"\b(payer|paye|paiement|acheter|achat|commander|virement|virer|pay|buy|purchase|mot de passe|password)\b"
 NOWIN = r"\b(banque|bank|belfius|bnp|ing|kbc|cbc|argenta|crelan|beobank|revolut|paypal|payconiq|itsme|bitwarden|1password|keepass|paiement|checkout|controle de compte|securite windows)\b"
 KEYS = {"entree": 0x0D, "enter": 0x0D, "echap": 0x1B, "echappe": 0x1B, "espace": 0x20, "tab": 0x09, "tabulation": 0x09, "haut": 0x26, "bas": 0x28, "gauche": 0x25, "droite": 0x27, "f5": 0x74, "f11": 0x7A}
+turn = [0]
+KNOW = {"like": (r"(j aime|aimer|like|mettre un j aime)( .*)?|.*j aime cette video.*|like this video.*", r"(je n aime (pas|plus)|dislike|unlike|ne plus aimer|retirer|annuler).*"),
+        "follow": (r"(suivre|s abonner|follow|subscribe)( .{1,60})?", r"(abonne|abonnee|suivi|following|subscribed|se desabonner|unfollow)( .*)?"),
+        "comments": (r"(commentaires?|commenter|comments?|voir les commentaires|lire ou ajouter des commentaires)( [0-9].*)?|(lire ou ajouter|read or add).*comment.*", r"$^"),
+        "fav": (r"(enregistrer|ajouter aux favoris|favoris|save|add to favorites)( .*)?", r"(retirer des favoris|supprimer des favoris|enregistre|saved)( .*)?")}
 def press(a):
     try: d = json.loads(a); q, mv = str(d.get("q") or "")[:80], str(d.get("move") or "")
     except (ValueError, AttributeError): return "Je n'ai pas compris."
     u = ctypes.windll.user32; u.GetForegroundWindow.restype = ctypes.c_void_p; w = u.GetForegroundWindow()
     b = ctypes.create_unicode_buffer(300); u.GetWindowTextW(ctypes.c_void_p(w), b, 300)
     if not w: return "Je ne vois pas de fenêtre ouverte."
+    if mv == "halt": turn[0] += 1; return "D'accord."
     if re.search(NOWIN, words(b.value)) or re.search(NOPAY, words(q)): return "Ici, je n'appuie pas : c'est un endroit sensible."
+    ti = words(b.value); reel = bool(re.search(r"tiktok|shorts|reels|instagram", ti))
+    if mv == "swipe":
+        try: k, wt = max(1, min(50, int(d.get("n") or 1))), max(0, min(60, int(d.get("wait") or 0)))
+        except (ValueError, TypeError): k, wt = 1, 0
+        turn[0] += 1; my = turn[0]
+        def go():
+            for i in range(k):
+                if i: time.sleep(wt or 1.4)
+                if turn[0] != my or u.GetForegroundWindow() != w: return   # stop, ou tu as changé de fenêtre
+                key(0x28 if reel else 0x22)
+        threading.Thread(target=go, daemon=True).start(); return "Je défile sur ton PC." if k > 1 else "C'est fait."
+    if mv == "up" and reel: key(0x26); return "C'est fait."
+    if mv == "shot": chord(0x5B, 0x2C); return "Capture faite. Elle est dans Images, Captures d'écran."
+    if mv == "recents": chord(0x5B, 0x09); return "C'est fait."
+    if mv == "play": key(0x20 if reel else 0x4B if "youtube" in ti else 0xB3); return "C'est fait."
+    if mv in KNOW:
+        no = []
+        def rate(n, kind):
+            x = words(n)
+            if len(x) > 120: return 0
+            if re.fullmatch(KNOW[mv][1], x): no.append(1); return 0
+            return (3 if kind == 50000 else 1) if re.fullmatch(KNOW[mv][0], x) else 0
+        t = tap(w, rate, "")
+        if t.startswith("J'ai appuyé"): return {"like": "C'est liké.", "follow": "C'est fait, tu es abonné."}.get(mv, "C'est fait.")
+        if no: return "C'était déjà fait."
+        if mv == "like" and "tiktok" in ti: key(0x4C); return "C'est liké."
+        return t or "Je ne trouve pas ce bouton dans la fenêtre ouverte."
     if mv in ("up", "down"): key(0x21 if mv == "up" else 0x22); return "C'est fait."
     if mv == "back": u.keybd_event(0x12, 0, 0, 0); key(0x25); u.keybd_event(0x12, 0, 2, 0); return "C'est fait."
     if mv == "home": u.keybd_event(0x5B, 0, 0, 0); key(0x44); u.keybd_event(0x5B, 0, 2, 0); return "C'est fait."
     if words(q) in KEYS: key(KEYS[words(q)]); return "C'est fait."
-    o = ctypes.windll.ole32; o.CoInitializeEx(None, 0); held = []
+    return tap(w, lambda n, k: fits(q, n), "Je ne vois pas de bouton « %s » dans la fenêtre ouverte." % q)
+def tap(w, rate, miss):
+    """Cherche dans la fenêtre w le bouton que rate() préfère, puis clique dessus."""
+    u = ctypes.windll.user32; o = ctypes.windll.ole32; o.CoInitializeEx(None, 0); held = []
     def got_(p): held.append(p); return p
     try:
         au = ctypes.c_void_p()
@@ -313,22 +350,58 @@ def press(a):
                 if com(arr, 4, ctypes.c_int(i), ctypes.byref(e)) or not e: continue
                 got_(e); s = ctypes.c_void_p(); com(e, 23, ctypes.byref(s))
                 if not s: continue
-                name = ctypes.wstring_at(s); ctypes.windll.oleaut32.SysFreeString(s); f = fits(q, name)
+                name = ctypes.wstring_at(s); ctypes.windll.oleaut32.SysFreeString(s); kind = ctypes.c_int(); com(e, 21, ctypes.byref(kind)); f = rate(name, kind.value)
                 if not f: continue
-                kind, on, off, r = ctypes.c_int(), ctypes.c_int(), ctypes.c_int(), RECT()
-                com(e, 21, ctypes.byref(kind)); com(e, 28, ctypes.byref(on)); com(e, 38, ctypes.byref(off)); com(e, 43, ctypes.byref(r))
+                on, off, r = ctypes.c_int(), ctypes.c_int(), RECT()
+                com(e, 28, ctypes.byref(on)); com(e, 38, ctypes.byref(off)); com(e, 43, ctypes.byref(r))
                 if not on.value or off.value or r.r - r.l < 2 or r.b - r.t < 2 or kind.value == 50004: continue   # 50004 : zone de texte
                 f = f * 2 + (kind.value in (50000, 50002, 50005, 50007, 50011, 50013, 50019, 50031))   # bouton, case, lien, liste, menu, onglet
                 if f > top: best, top = (name, (r.l + r.r) // 2, (r.t + r.b) // 2), f
             if best: break
             time.sleep(1.2)
-        if not best: return "Je ne vois pas de bouton « %s » dans la fenêtre ouverte." % q
+        if not best: return miss
         if re.search(NOPAY, words(best[0])): return "Pour payer, je te laisse appuyer toi-même."
         if u.GetForegroundWindow() != w: return "La fenêtre a changé, je n'appuie pas."
         u.SetCursorPos(best[1], best[2]); time.sleep(.05); u.mouse_event(2, 0, 0, 0, 0); u.mouse_event(4, 0, 0, 0, 0); return "J'ai appuyé sur %s." % best[0][:60]
     finally:
         for p in reversed(held): com(p, 2)
         o.CoUninitialize()
+HANG = ("se deconnecter", "deconnecter", "deconnexion", "raccrocher", "quitter l appel", "quitter le salon vocal", "disconnect", "leave call")
+def hang_rate(n, kind): return 9 - HANG.index(words(n)) if kind == 50000 and words(n) in HANG else 0   # 50000 : un vrai bouton, pas la « Déconnexion » du compte
+def discord_window():
+    """La fenêtre de l'appli Discord, même réduite."""
+    u, k = ctypes.windll.user32, ctypes.windll.kernel32; out = []; k.OpenProcess.restype = ctypes.c_void_p
+    def one(h, _):
+        if not u.IsWindowVisible(ctypes.c_void_p(h)): return True
+        p = ctypes.c_ulong(); u.GetWindowThreadProcessId(ctypes.c_void_p(h), ctypes.byref(p)); q = k.OpenProcess(0x1000, 0, p.value)
+        if q:
+            b = ctypes.create_unicode_buffer(600); n = ctypes.c_ulong(600); k.QueryFullProcessImageNameW(ctypes.c_void_p(q), 0, b, ctypes.byref(n)); k.CloseHandle(ctypes.c_void_p(q))
+            if re.fullmatch(r"discord(ptb|canary)?\.exe", os.path.basename(b.value).lower()) and u.GetWindowTextLengthW(ctypes.c_void_p(h)): out.append(h)
+        return True
+    u.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(one), None)
+    return out[0] if out else None
+def chord(*ks):
+    u = ctypes.windll.user32
+    for x in ks: u.keybd_event(x, 0, 0, 0)
+    for x in reversed(ks): u.keybd_event(x, 0, 2, 0)
+def dcall(a):
+    u = ctypes.windll.user32; u.GetForegroundWindow.restype = ctypes.c_void_p; w = discord_window()
+    if not w: return "Discord n'est pas ouvert à l'écran sur ton PC. Ouvre sa fenêtre et redemande-moi."
+    before = u.GetForegroundWindow(); pt = (ctypes.c_long * 2)(); u.GetCursorPos(ctypes.byref(pt))
+    if before != w:
+        if u.IsIconic(ctypes.c_void_p(w)): u.ShowWindow(ctypes.c_void_p(w), 9)
+        key(0x86); u.SetForegroundWindow(ctypes.c_void_p(w)); time.sleep(.6)   # F23, une touche sans effet : Windows demande une action avant de changer de fenêtre
+    if u.GetForegroundWindow() != w: return "Windows ne me laisse pas passer sur Discord. Clique une fois sur Discord et redemande-moi."
+    try:
+        if a == "hang": t = tap(w, hang_rate, ""); return "J'ai raccroché l'appel Discord." if t.startswith("J'ai appuyé") else t or "Je ne trouve pas le bouton pour raccrocher. Tu es bien en appel ?"
+        if a == "mute": chord(0x11, 0x10, 0x4D); return "J'ai basculé ton micro sur Discord."
+        if a == "deaf": chord(0x11, 0x10, 0x44); return "J'ai basculé ton casque sur Discord."
+        if a == "take": chord(0x11, 0x0D); return "Je décroche sur Discord."
+        if a == "deny": key(0x1B); return "J'ai refusé l'appel Discord."
+        return "Je ne sais pas faire ça."
+    finally:
+        time.sleep(.3)
+        if a != "take" and before and before != w: u.SetForegroundWindow(ctypes.c_void_p(before)); u.SetCursorPos(pt[0], pt[1])
 def act(c, a, how=""):
     if c == "open": return open_app(a, how != "strict")
     if c == "scene":
@@ -352,6 +425,7 @@ def act(c, a, how=""):
         if not re.match(r"https://[a-z0-9.-]+\.[a-z]{2,6}(/|$)", a): return "Cette adresse ne va pas."
         webbrowser.open(a); return "J'ouvre le site sur ton PC."
     if c == "press": return press(a)
+    if c == "dcall": return dcall(a)
     if c == "server": return server_start(a)
     if c == "serverok": return server_go()
     if c == "close": return close_app(a)
@@ -1120,7 +1194,7 @@ def main():
                 elif k == "restart": subprocess.Popen([sys.executable, os.path.abspath(__file__), "--again", "--updated"]); keep.close(); os._exit(0)
                 elif k == "cmd":
                     c = d.get("c")
-                    if c in ("open", "close", "vol", "media", "find", "site", "scene", "server", "serverok", "press"): threading.Thread(target=lambda c=c, a=str(d.get("a", ""))[:2000], w=d.get("how", ""): (lambda t: tell({"t": "done", "text": t, "nf": bool(w) and t.startswith("Je ne trouve pas")}))(act(c, a, w)), daemon=True).start()
+                    if c in ("open", "close", "vol", "media", "find", "site", "scene", "server", "serverok", "press", "dcall"): threading.Thread(target=lambda c=c, a=str(d.get("a", ""))[:2000], w=d.get("how", ""): (lambda t: tell({"t": "done", "text": t, "nf": bool(w) and t.startswith("Je ne trouve pas")}))(act(c, a, w)), daemon=True).start()
                     elif c == "lock": tell({"t": "done", "text": "Ton PC est verrouillé."}); power("lock")
                     elif c in ("off", "restart", "sleep"): tell({"t": "done", "text": "D'accord, dans dix secondes. Tu peux annuler sur l'écran."}); countdown(c)
         except queue.Empty: pass
