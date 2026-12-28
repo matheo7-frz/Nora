@@ -46,6 +46,13 @@
     // reprend le texte d'origine du groupe final de m
     function tail(g) { var i = f.length - m[g].length; return clean(t.slice(i)); }
 
+    // « … sur mon PC mais vide », « … sur mon PC maintenant » : le PC n'est pas toujours le dernier mot
+    var fresh = false;
+    if ((m = /^((?:ouvre|lance|mets|demarre|allume|ferme)\s+.+?\s+(?:sur|depuis|dans)\s+(?:mon\s+|le\s+|l\s+)?(?:pc|p c|ordi|ordinateur))\s+(?:mais\s+|et\s+|qui\s+(?:est|soit)\s+|en\s+|tout\s+|toute\s+)*(vide|vierge|nouveau|nouvelle|neuf|blanc|propre|maintenant|tout de suite|de suite|vite|direct|directement|la|hein|quoi|la maintenant|si tu peux|pour moi)$/.exec(f))) { fresh = /vide|vierge|nouve|neuf|blanc|propre/.test(m[2]); t = t.slice(0, m[1].length); f = f.slice(0, m[1].length); }
+    if (/^(?:ouvre|lance|mets|demarre|allume)\s/.test(f) && (m = /\s+(vide|vierge)(?=\s|$)/.exec(f))) { fresh = true; t = t.slice(0, m.index) + t.slice(m.index + m[0].length); f = f.slice(0, m.index) + f.slice(m.index + m[0].length); }
+    // « ouvre un bloc-notes », « ouvre-moi une nouvelle calculatrice » : on enlève l'article
+    if ((m = /^((?:ouvre|lance|demarre)\s+)((?:moi\s+|nous\s+)?(?:un|une|mon|ma)\s+(?:(nouveau|nouvel|nouvelle)\s+)?)(?!onglet|dossier|fichiers?\b|site|mode)/.exec(f))) { if (m[3]) fresh = true; t = t.slice(0, m[1].length) + t.slice(m[0].length); f = f.slice(0, m[1].length) + f.slice(m[0].length); }
+    if (fresh && (m = /^(?:ouvre|lance|mets|demarre|allume)\s+(?:moi\s+)?(?:le\s+)?bloc\s*notes?(?:\s+(?:sur|depuis|dans)\s+(?:mon\s+|le\s+|l\s+)?(?:pc|p c|ordi|ordinateur))?$/.exec(f))) return { do: 'pccmd', c: 'sys', a: JSON.stringify({ k: 'newnote', v: '' }), k: 'newnote' };
     // « ouvre-moi », « mets-nous » : on enlève le petit mot
     m = /^((?:ouvre|lance|mets|allume|cherche|demarre|ferme|trouve|affiche)\s+)(?:moi|nous)\s+/.exec(f); if (m) { t = t.slice(0, m[1].length) + t.slice(m[0].length); f = f.slice(0, m[1].length) + f.slice(m[0].length); }
     // appels Discord sur le PC : « coupe l'appel Discord sur mon PC », « coupe mon micro »
