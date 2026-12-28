@@ -482,7 +482,7 @@ function ask(text) {
     if (r) history_.push({ role: 'model', text: r }); else history_.pop();
     if (sp.dead()) return; if (!r) return say(e);
     var all = r.match(/\[FAIRE\s*:\s*[^\]]+\]/gi) || [], cmds = all.map(function (x) { return x.replace(/^\[FAIRE\s*:\s*|\]$/gi, '').trim(); }), hole = /(^|\s)(APPLI|NOM|TEXTE|TITRE|LIEU|BOUTON|THEME|NOMBRE|COMMANDE)(\s|$)/;
-    if (cmds.some(function (x) { return hole.test(x); })) { cmds = []; all = []; r = "Je n'ai pas bien compris le nom. Redis-le-moi, par exemple : ouvre Discord sur mon PC."; }
+    if (cmds.some(function (x) { return hole.test(x); })) { history_.pop(); history_.pop(); return say("Je n'ai pas bien compris le nom. Redis-le-moi, par exemple : ouvre Discord sur mon PC."); }
     if (cmds.length) { next_ = cmds.slice(1, 5); var cmd = cmds[0], it = B.understand(cmd); history_.pop(); if (it.do === 'ask') { history_.pop(); return say("Je n'ai pas bien compris. Tu peux le dire autrement ?"); } history_.push({ role: 'model', text: "D'accord." }); return handle(cmd, true); }
     sp.end();
   }, sp.push);
