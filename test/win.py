@@ -16,12 +16,13 @@ time.sleep(2); n.key(0x86); u.SetForegroundWindow(ctypes.c_void_p(w)); time.slee
 print('fenêtre', w, 'devant', u.GetForegroundWindow() == w)
 S = lambda k, v='': n.sysdo('{"k":"%s","v":"%s"}' % (k, v))
 print(S('type', 'Été à Couvin 🎉 ça marche')); time.sleep(.6); typed = open(out + '2', encoding='utf-8-sig').read().strip(); print('tapé :', typed)
-r = [n.press('{"q":"suivant"}'), n.tap(w, n.hang_rate, 'rien'), n.press('{"q":"payer"}'), n.press('{"q":"zzz"}'), n.press('{"move":"like"}'), n.press('{"move":"follow"}'), n.press('{"move":"swipe","n":3}')]; time.sleep(1)
+r = [n.press('{"q":"suivant"}'), n.tap(w, n.hang_rate, 'rien'), n.press('{"q":"payer"}'), n.press('{"q":"zzz"}')]; time.sleep(1)
 c = open(out, encoding='utf-8-sig').read().split('\n'); print(r); print('clics reçus :', c); print('Discord absent :', n.discord_window(), '|', n.dcall('hang')); print('protection dpapi :', n.dpapi(n.dpapi(b'abc', True), False) == b'abc'); p.kill()
-assert 'Suivant' in c and 'Se déconnecter' in c and "J'aime" in c and 'Suivre Tiziano' in c and not any('Payer' in x for x in c), 'raté'
+assert 'Suivant' in c and 'Se déconnecter' in c and not any('Payer' in x for x in c), 'raté'
 assert typed == 'Été à Couvin 🎉 ça marche', 'texte'
 q = os.path.join(tempfile.gettempdir(), 'vieux_nora.tmp'); open(q, 'w').write('x'); os.utime(q, (1e9, 1e9)); neuf = os.path.join(tempfile.gettempdir(), 'neuf_nora.tmp'); open(neuf, 'w').write('x')
 for k, v in (('disk', ''), ('uptime', ''), ('state', ''), ('battery', ''), ('dark', ''), ('light', ''), ('volume', '30'), ('temp', ''), ('bin', ''), ('offin', '60'), ('offcancel', ''), ('offcancel', '')): print(k, '->', S(k, v))
 print('fichier récent gardé :', os.path.exists(neuf)); assert os.path.exists(neuf)
 assert n.dm_ok('@Tiziano - Discord', 'tiziano') and n.dm_ok('(2) Discord | @Tiziano', 'Tiziano') and not n.dm_ok('#general | Tiziano Fans - Discord', 'Tiziano') and not n.dm_ok('Amis - Discord', 'Tiziano') and not n.dm_ok('@Bob - Discord', 'Tiziano')
+g = n.games(); print('applis trouvées :', len(g), list(g)[:6]); print(n.act('open', 'bloc-notes'), '|', n.act('open', 'Paint'), '|', n.act('open', 'zigouigoui')); time.sleep(3); print('ouverts :', [x for x in ('notepad', 'mspaint') if x in subprocess.run(['tasklist'], capture_output=True, text=True).stdout.lower()])
 print(n.dm('{"to":"Bob","text":"x"}')); print('TOUT BON')
