@@ -56,6 +56,40 @@
     if (new RegExp('^(?:refuse|refuser|rejette|ignore)\\s+' + CA + AZ).test(f)) return { do: 'pccmd', c: 'dcall', a: 'deny' };
     // les mains : « appuie sur Envoyer », « descends », « reviens en arrière »
     var hp = /\s+(?:sur|depuis|dans)\s+(?:mon\s+|le\s+|l\s+)?(?:pc|p c|ordi|ordinateur)$/.exec(f), hf = hp ? f.slice(0, hp.index) : f, ht = hp ? t.slice(0, hp.index) : t, hpc = !!hp;
+    // la grosse liste du PC : [phrase, commande, demande « sur mon PC » ?]
+    var W = '(?:\\s+(?:du|de|sur|dans)\\s+(?:mon\\s+|le\\s+|l\\s+)?(?:pc|p c|ordi|ordinateur|bureau))?$', X = function (r) { return new RegExp('^(?:' + r + ')' + W).test(hf); }, S = function (k, v) { return { do: 'pccmd', c: 'sys', a: JSON.stringify({ k: k, v: v || '' }), k: k }; };
+    var PCL = [['(?:vide|vider|nettoie|efface) (?:la |ma )?(?:corbeille|poubelle)', 'bin'], ['(?:supprime|vide|nettoie|efface) (?:les |mes )?(?:fichiers )?temporaires|(?:nettoie|fais le menage (?:sur|dans)) (?:mon |le |l )?(?:pc|ordi|ordinateur)', 'temp'],
+      ['(?:ouvre |fais )?(?:un )?nouvel onglet|ouvre un onglet', 'tabnew'], ['ferme (?:l |cet |mon )?onglet', 'tabclose'], ['(?:rouvre|remets) (?:l |le dernier |mon )?onglet(?: ferme)?', 'tabback'], ['onglet suivant|change d onglet|passe a l onglet suivant', 'tabnext'], ['onglet precedent', 'tabprev'],
+      ['(?:actualise|rafraichis|recharge)(?: la page)?', 'reload'], ['ferme (?:la |cette |ma )?fenetre', 'winclose'], ['(?:reduis|minimise) (?:la |cette )?fenetre', 'winmin'], ['agrandis (?:la |cette )?fenetre|(?:mets )?la fenetre en grand', 'winmax'], ['(?:mets |met )?(?:la |cette )?fenetre a gauche', 'winleft'], ['(?:mets |met )?(?:la |cette )?fenetre a droite', 'winright'], ['change de fenetre|fenetre suivante|autre fenetre', 'winnext'], ['(?:reduis|minimise|cache) (?:tout|toutes les fenetres)|(?:montre|affiche)(?: moi)? (?:le |mon )?bureau', 'desktop'], ['(?:mets (?:en )?|passe en )?plein ecran|enleve le plein ecran', 'full'],
+      ['(?:ouvre |affiche )?(?:le )?gestionnaire (?:des|de) taches', 'taskmgr'], ['ouvre (?:l )?explorateur(?: de fichiers)?|ouvre mes fichiers', 'explorer'], ['clippe(?: ca| moi ca)?|clip ca|(?:fais|enregistre) (?:un|le) clip|enregistre les (?:dernieres|trente|30) (?:trente |30 )?secondes', 'clip'], ['(?:enregistre|filme) (?:l |mon )?ecran|(?:lance|arrete|stoppe) l enregistrement(?: de l ecran)?', 'record'],
+      ['(?:mets |passe |active )?(?:le |en )?(?:mode |theme )sombre', 'dark'], ['(?:mets |passe |active )?(?:le |en )?(?:mode |theme )clair', 'light'], ['(?:annule|arrete) (?:l )?(?:extinction|arret)(?: programmee?)?', 'offcancel'], ['(?:etends|etendre) (?:l |les )?ecrans?', 'extend'], ['(?:duplique|dupliquer) (?:l |les )?ecrans?', 'clone'],
+      ['(?:combien (?:il )?(?:me )?reste (?:t il )?(?:de|d) (?:place|espace)(?: disque)?|combien de place (?:il )?(?:me )?reste|(?:l )?espace disque)', 'disk'], ['(?:mon |le )?(?:pc|ordi) est allume depuis (?:combien de temps|quand)|depuis quand (?:mon |le )?(?:pc|ordi) est allume', 'uptime']];
+    for (var pi = 0; pi < PCL.length; pi++) if (X(PCL[pi][0]) && !(tel && !hpc)) return S(PCL[pi][1]);
+    var fo = /^(?:ouvre|montre|affiche|va dans)\s+(?:moi\s+)?(?:le\s+|la\s+|les\s+|mes\s+|mon\s+|l\s+)?(?:dossier\s+)?(?:des\s+|de\s+|mes\s+)?(telechargements?|documents?|images?|videos|musiques|bureau|corbeille|captures(?: d ecran)?)$/.exec(hf);
+    if (fo && (hpc || /dossier|telechargement|corbeille/.test(hf))) return S('folder', fo[1].split(' ')[0].replace(/s$/, ''));
+    if (/^(?:donne moi |dis moi )?(?:l etat|la memoire|la ram) (?:de |du )(?:mon |le )?(?:pc|ordi|ordinateur)$|^comment va mon (?:pc|ordi)$/.test(f)) return S('state');
+    var ti = /^eteins\s+(?:mon |le |l )?(?:pc|p c|ordi|ordinateur)\s+dans\s+(.+)$/.exec(f), tn = ti && new RegExp('^' + N + '\\s*(min|minutes?|h|heures?)(?:\\s+et\\s+demie)?$').exec(ti[1]);
+    if (tn) return S('offin', String(Math.max(1, Math.min(1440, Math.round(num(tn[1]) * (/^h/.test(tn[2]) ? 60 : 1) + (/demie/.test(ti[1]) ? 30 : 0))))));
+    if (hpc) {
+      var HP = [['copie|copier(?: ca)?|copie ca', 'copy'], ['colle|coller|colle ca', 'paste'], ['coupe ca', 'cut'], ['selectionne tout|tout selectionner', 'all'], ['annule|annule ca|reviens avant', 'undo'], ['retablis|refais', 'redo'], ['enregistre|sauvegarde|enregistre (?:ca|le fichier)', 'save'], ['imprime(?: ca| la page)?', 'print'], ['zoome|zoom avant', 'zoomin'], ['dezoome|zoom arriere', 'zoomout'], ['eteins (?:l |les )?ecrans?', 'screenoff'], ['batterie|(?:il )?(?:te |me )?reste combien de batterie', 'battery'], ['(?:donne moi )?l etat|comment va|(?:la )?memoire|(?:la )?ram', 'state']];
+      for (pi = 0; pi < HP.length; pi++) if (new RegExp('^(?:' + HP[pi][0] + ')$').test(hf)) return S(HP[pi][1]);
+      if ((m = new RegExp('^(?:mets|regle|monte|baisse)\\s+(?:le\\s+)?(?:son|volume)\\s+(?:a|sur)\\s+' + N + '(?:\\s*(?:%|pour cent|pourcent))?$').exec(hf))) return S('volume', String(Math.max(0, Math.min(100, Math.round(num(m[1]))))));
+      if ((m = /^(?:ouvre\s+)?(?:les\s+)?(?:reglages|parametres)(?:\s+(?:du|de|de la|des|d)?\s*(bluetooth|son|ecran|affichage|wifi|reseau|mises? a jour|applis?|applications?|souris|imprimantes?|batterie|fond d ecran))?$/.exec(hf))) return S('settings', m[1] || '');
+      if ((m = /^(?:ecris|tape|note)\s+(?!sur\s|un message|a\s)(.+)$/.exec(hf))) return S('type', clean(ht.slice(hf.length - m[1].length)));
+    }
+    // le téléphone
+    var TP = [['(?:montre|affiche|ouvre)(?: moi)? (?:mes |les )notifications', 'notifs'], ['(?:ouvre|affiche|montre)(?: moi)? (?:les )?(?:reglages|raccourcis) rapides', 'quick']];
+    if (!hpc) for (pi = 0; pi < TP.length; pi++) if (new RegExp('^(?:' + TP[pi][0] + ')$').test(f)) return { do: 'press', move: TP[pi][1], pc: false };
+    if (!hpc && (m = /^(?:(?:ouvre|active|desactive|allume|eteins|coupe|mets|va dans)\s+)?(?:(?:les|le|la|l|mon|en)\s+)*(?:(?:reglages|parametres)\s*(?:(?:de|du|des|d)\s+)?(?:(?:la|l|le)\s+)?)?(bluetooth|wifi|wi fi|mode avion|avion|localisation|gps|luminosite|ecran|son|batterie|applis|applications|stockage|partage de connexion|telephone)?$/.exec(f)) && (/reglages|parametres/.test(f) || /bluetooth|wi ?fi|avion|localisation|gps|partage de connexion/.test(m[1] || ''))) return { do: 'phone', k: 'page', v: (m[1] || '').replace(/ /g, '') };
+    if (/^(?:prends|fais|ouvre)\s+(?:moi\s+)?(?:une\s+|la\s+)?(?:photo|camera|appareil photo)$|^ouvre l appareil photo$/.test(f)) return { do: 'phone', k: 'camera' };
+    if (/^(?:mets|passe)\s+(?:mon |le )?(?:telephone\s+)?(?:en\s+)?(?:mode\s+)?vibreur$/.test(f) || (tel && /^(?:mets|passe)\s+(?:en\s+)?vibreur$/.test(f))) return { do: 'phone', k: 'vibrate' };
+    if (/^(?:remets|enleve le vibreur|remets la sonnerie|active la sonnerie|remets (?:mon |le )?telephone en sonnerie)$/.test(f)) return { do: 'phone', k: 'ring' };
+    if (/^(?:fais sonner (?:mon |le )?telephone|(?:il est )?ou est mon telephone|trouve mon telephone|je (?:ne )?trouve (?:pas|plus) mon telephone)$/.test(f)) return { do: 'phone', k: 'find' };
+    // « ils m'ont dit quoi sur Snap », « Tiziano m'a écrit quoi »
+    if ((m = /^(?:(.+?)\s+)?(?:il |elle |ils |elles |on )?(?:m a|m ont|me)\s+(?:dit|ecrit|envoye|dit|raconte|repondu|veut|veulent)\s*(?:quoi)?(?:\s+de\s+beau)?(?:\s+(?:sur|par|dans)\s+(.+))?$/.exec(f)) && (/quoi/.test(f) || /^qu/.test(f)) || (m = /^()?(?:quoi de neuf|j ai (?:recu|eu) quoi|qui m a (?:ecrit|envoye un message|parle))(?:\s+(?:sur|par|dans)\s+(.+))?$/.exec(f))) {
+      var ap2 = /(discord|tik ?tok|sms|texto|whats ?app|snap|insta|messenger|telegram)/.exec(m[2] || ''), w2 = (m[1] || '').replace(/^(?:dis moi |et |alors )+/, '');
+      if (!/message|sms/.test(m[1] || '')) return { do: 'messages', app: ap2 ? ap2[1].replace('texto', 'sms').replace(' ', '') : '', who: /^(?:ils?|elles?|on|qui|qu|les gens|mes potes|mes amis|tout le monde|eux|qu est ce qu(?: ils?| elles?| on)?|c est quoi ce qu(?: ils?| elles?| on)?|ce qu(?: ils?| elles?| on)?|)$/.test(w2) ? '' : clean(t.slice(f.indexOf(w2), f.indexOf(w2) + w2.length)).replace(/^qu.est.ce que\s+/i, '') };
+    }
     // TikTok, vidéos : « défile 14 TikTok », « like ce TikTok », « vidéo précédente »
     var VD = '(?:tik ?toks?|videos?|reels?|shorts?|posts?|publications?|photos?|storys?|stories|pages?|fois)', hm;
     if ((hm = new RegExp('^(?:defile|defiler|scrolle?|scroller|fais defiler|fais moi defiler|passe|passer|descends|saute)\\s+(?:de\\s+)?(?:les\\s+|la\\s+|le\\s+|des\\s+)?(?:' + N + ')?\\s*(?:prochaine?s?\\s+)?' + VD + '?(?:\\s+toutes\\s+les\\s+(\\d{1,2})\\s+secondes?)?$').exec(hf)) && (hm[1] || hm[2] || new RegExp('\\s' + VD).test(hf))) return { do: 'press', move: 'swipe', n: hm[2] && !hm[1] ? 50 : Math.max(1, Math.min(50, hm[1] ? num(hm[1]) || 1 : 1)), wait: Math.min(60, +hm[2] || 0), pc: hpc };
@@ -174,7 +208,7 @@
     return { do: 'ask', text: clean(raw) };
   }
   // « ouvre Snap et monte le son » -> deux ordres, seulement si chaque morceau est vraiment un ordre
-  var ALONE = { open: 1, torch: 1, volume: 1, play: 1, likes: 1, pc: 1, pccmd: 1, timer: 1, alarm: 1, time: 1, date: 1, battery: 1, weather: 1, find: 1, site: 1, mode: 1, ps: 1, server: 1, press: 1, stop: 1, next: 1, messages: 1, listadd: 1, coin: 1, joke: 1 };
+  var ALONE = { open: 1, torch: 1, volume: 1, play: 1, likes: 1, pc: 1, pccmd: 1, timer: 1, alarm: 1, time: 1, date: 1, battery: 1, weather: 1, find: 1, site: 1, mode: 1, ps: 1, server: 1, press: 1, phone: 1, stop: 1, next: 1, messages: 1, listadd: 1, coin: 1, joke: 1 };
   function split(raw) {
     var one = understand(raw); if (one.do === 'reply' || one.do === 'find' || (one.do === 'timer' && one.label)) return [raw];
     var p = raw.split(/\s*(?:,\s*)?(?:\s(?:et puis|et après|et ensuite|puis|ensuite|et)\s)\s*/i).filter(Boolean); if (p.length < 2 || p.length > 5) return [raw];

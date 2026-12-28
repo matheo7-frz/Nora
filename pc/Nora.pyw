@@ -2,7 +2,7 @@
 """Nora pour PC : réglages, lien chiffré avec le téléphone, commandes du PC. Fait par math_0235."""
 import ast, base64, ctypes, difflib, glob, hashlib, hmac, io, json, os, queue, re, secrets, shutil, socket, struct, subprocess, sys, threading, time, unicodedata, uuid, urllib.error, urllib.parse, urllib.request, webbrowser, zipfile
 
-CODE, NAME = 29, "4.3"
+CODE, NAME = 30, "4.4"
 LOGO = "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"
 UPDATE = "https://raw.githubusercontent.com/matheo7-frz/Nora/main/dist/"
 DISCORD_ID = "1586851358617636917"
@@ -384,14 +384,17 @@ def chord(*ks):
     u = ctypes.windll.user32
     for x in ks: u.keybd_event(x, 0, 0, 0)
     for x in reversed(ks): u.keybd_event(x, 0, 2, 0)
+def to_front(w):
+    u = ctypes.windll.user32; u.GetForegroundWindow.restype = ctypes.c_void_p
+    if u.GetForegroundWindow() != w:
+        if u.IsIconic(ctypes.c_void_p(w)): u.ShowWindow(ctypes.c_void_p(w), 9)
+        key(0x86); u.SetForegroundWindow(ctypes.c_void_p(w)); time.sleep(.6)   # F23, une touche sans effet : Windows demande une action avant de changer de fenêtre
+    return u.GetForegroundWindow() == w
 def dcall(a):
     u = ctypes.windll.user32; u.GetForegroundWindow.restype = ctypes.c_void_p; w = discord_window()
     if not w: return "Discord n'est pas ouvert à l'écran sur ton PC. Ouvre sa fenêtre et redemande-moi."
     before = u.GetForegroundWindow(); pt = (ctypes.c_long * 2)(); u.GetCursorPos(ctypes.byref(pt))
-    if before != w:
-        if u.IsIconic(ctypes.c_void_p(w)): u.ShowWindow(ctypes.c_void_p(w), 9)
-        key(0x86); u.SetForegroundWindow(ctypes.c_void_p(w)); time.sleep(.6)   # F23, une touche sans effet : Windows demande une action avant de changer de fenêtre
-    if u.GetForegroundWindow() != w: return "Windows ne me laisse pas passer sur Discord. Clique une fois sur Discord et redemande-moi."
+    if not to_front(w): return "Windows ne me laisse pas passer sur Discord. Clique une fois sur Discord et redemande-moi."
     try:
         if a == "hang": t = tap(w, hang_rate, ""); return "J'ai raccroché l'appel Discord." if t.startswith("J'ai appuyé") else t or "Je ne trouve pas le bouton pour raccrocher. Tu es bien en appel ?"
         if a == "mute": chord(0x11, 0x10, 0x4D); return "J'ai basculé ton micro sur Discord."
@@ -402,6 +405,144 @@ def dcall(a):
     finally:
         time.sleep(.3)
         if a != "take" and before and before != w: u.SetForegroundWindow(ctypes.c_void_p(before)); u.SetCursorPos(pt[0], pt[1])
+# ---------- la grosse liste : tout ce que Nora sait faire dans Windows ----------
+class KI(ctypes.Structure): _fields_ = [("vk", ctypes.c_ushort), ("scan", ctypes.c_ushort), ("flags", ctypes.c_ulong), ("time", ctypes.c_ulong), ("extra", ctypes.c_void_p)]
+class IU(ctypes.Union): _fields_ = [("ki", KI), ("pad", ctypes.c_ubyte * (32 if ctypes.sizeof(ctypes.c_void_p) == 8 else 24))]
+class INPUT(ctypes.Structure): _fields_ = [("type", ctypes.c_ulong), ("u", IU)]
+def write_text(t):
+    """Tape un texte, accents et emojis compris. Jamais de touche Entrée."""
+    b = re.sub(r"\s+", " ", t).encode("utf-16-le")
+    for i in range(0, len(b), 2):
+        a = (INPUT * 2)()
+        for j, fl in enumerate((4, 6)): a[j].type = 1; a[j].u.ki = KI(0, b[i] | b[i + 1] << 8, fl, 0, None)
+        ctypes.windll.user32.SendInput(2, a, ctypes.sizeof(INPUT)); time.sleep(.004)
+def front_title():
+    u = ctypes.windll.user32; u.GetForegroundWindow.restype = ctypes.c_void_p; w = u.GetForegroundWindow(); b = ctypes.create_unicode_buffer(300); u.GetWindowTextW(ctypes.c_void_p(w), b, 300); return w, b.value
+CT, SH, ALT, WK = 0x11, 0x10, 0x12, 0x5B
+CHORDS = {"tabnew": (CT, 0x54), "tabclose": (CT, 0x57), "tabback": (CT, SH, 0x54), "tabnext": (CT, 9), "tabprev": (CT, SH, 9), "reload": (0x74,), "winclose": (ALT, 0x73), "winleft": (WK, 0x25), "winright": (WK, 0x27), "winnext": (ALT, 0x1B), "desktop": (WK, 0x44), "full": (0x7A,), "clip": (WK, ALT, 0x47), "record": (WK, ALT, 0x52), "copy": (CT, 0x43), "paste": (CT, 0x56), "cut": (CT, 0x58), "all": (CT, 0x41), "undo": (CT, 0x5A), "redo": (CT, 0x59), "save": (CT, 0x53), "print": (CT, 0x50), "zoomin": (CT, 0xBB), "zoomout": (CT, 0xBD)}
+FOLDERS = {"telechargement": "shell:Downloads", "document": "shell:Personal", "image": "shell:My Pictures", "video": "shell:My Video", "musique": "shell:My Music", "bureau": "shell:Desktop", "corbeille": "shell:RecycleBinFolder", "capture": "shell:Screenshots"}
+PAGES = {"": "", "bluetooth": "bluetooth", "son": "sound", "ecran": "display", "affichage": "display", "wifi": "network-wifi", "reseau": "network", "mise a jour": "windowsupdate", "mises a jour": "windowsupdate", "appli": "appsfeatures", "applis": "appsfeatures", "application": "appsfeatures", "applications": "appsfeatures", "souris": "mousetouchpad", "imprimante": "printers", "imprimantes": "printers", "batterie": "batterysaver", "fond d ecran": "personalization-background"}
+def big(n): return ("%.1f téraoctets" % (n / 1024 ** 4) if n >= 1024 ** 4 else "%d gigaoctets" % (n / 1024 ** 3) if n >= 1024 ** 3 else "%d mégaoctets" % (n / 1024 ** 2)).replace(".", ",")
+def clean_temp():
+    """Seulement ton dossier temporaire, seulement ce qui n'a pas bougé depuis un jour. Ce qui sert encore est laissé."""
+    root = os.path.realpath(os.path.join(os.environ.get("LOCALAPPDATA", ""), "Temp")); got_ = 0; old = time.time() - 86400
+    if not os.path.isdir(root) or os.path.basename(root).lower() != "temp": return 0
+    for d, ds, fs in os.walk(root, topdown=False, followlinks=False):
+        if os.path.normcase(os.path.realpath(d)) != os.path.normcase(d): continue   # raccourci vers un autre dossier : on n'y touche pas
+        for f in fs:
+            p = os.path.join(d, f)
+            try:
+                s = os.lstat(p)
+                if max(s.st_mtime, s.st_ctime) < old: os.unlink(p); got_ += s.st_size
+            except OSError: pass
+        for x in ds:
+            try:
+                if os.lstat(os.path.join(d, x)).st_mtime < old: os.rmdir(os.path.join(d, x))   # seulement s'il est vide
+            except OSError: pass
+    return got_
+class MEM(ctypes.Structure): _fields_ = [("n", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [(x, ctypes.c_ulonglong) for x in "abcdefg"]
+class PWR(ctypes.Structure): _fields_ = [("ac", ctypes.c_ubyte), ("flag", ctypes.c_ubyte), ("pct", ctypes.c_ubyte), ("x", ctypes.c_ubyte), ("a", ctypes.c_ulong), ("b", ctypes.c_ulong)]
+class QBIN(ctypes.Structure): _fields_ = [("n", ctypes.c_ulong), ("size", ctypes.c_longlong), ("num", ctypes.c_longlong)]
+def sysdo(a):
+    try: d = json.loads(a); k, v = str(d.get("k") or ""), str(d.get("v") or "")[:1000]
+    except (ValueError, AttributeError): return "Je n'ai pas compris."
+    u, sh, kr = ctypes.windll.user32, ctypes.windll.shell32, ctypes.windll.kernel32; quiet = 0x08000000
+    if k in CHORDS or k in ("winmin", "winmax", "type"):
+        w, t = front_title()
+        if k not in ("desktop", "clip", "record", "winnext") and t in ("", "Nora", "Program Manager"): return "Clique d'abord sur la fenêtre que tu veux, puis redemande-moi."
+        if k == "winmin": u.ShowWindow(ctypes.c_void_p(w), 6)
+        elif k == "winmax": u.ShowWindow(ctypes.c_void_p(w), 3)
+        elif k == "type":
+            if re.search(NOWIN, words(t)): return "Ici, je n'écris pas : c'est un endroit sensible."
+            write_text(v); return "C'est écrit."
+        else: chord(*CHORDS[k])
+        return {"clip": "Clip enregistré, si la Game Bar de Windows est activée.", "record": "J'ai lancé ou arrêté l'enregistrement de l'écran."}.get(k, "C'est fait.")
+    if k == "bin":
+        q = QBIN(); q.n = ctypes.sizeof(q); sh.SHQueryRecycleBinW(None, ctypes.byref(q))
+        if not q.num: return "Ta corbeille est déjà vide."
+        return "Corbeille vidée : %s de libérés." % big(q.size) if sh.SHEmptyRecycleBinW(None, None, 7) == 0 else "Windows n'a pas voulu vider la corbeille."
+    if k == "temp": return "C'est nettoyé : %s de libérés." % big(clean_temp())
+    if k == "folder" and v in FOLDERS: os.startfile(FOLDERS[v]); return "Voilà."
+    if k == "explorer": subprocess.Popen(["explorer.exe"]); return "Voilà."
+    if k == "taskmgr": sh.ShellExecuteW(None, "open", "taskmgr.exe", None, None, 1); return "Voilà."
+    if k == "settings" and v in PAGES: os.startfile("ms-settings:" + PAGES[v]); return "Voilà les réglages."
+    if k == "volume":
+        n = max(0, min(100, int(v or 0))); key(0xAE, 50); key(0xAF, round(n / 2)); return "Le son du PC est à %d pour cent." % (round(n / 2) * 2)
+    if k == "offin": subprocess.run(["shutdown", "/a"], creationflags=quiet, capture_output=True); n = max(1, min(1440, int(v or 0))); subprocess.Popen(["shutdown", "/s", "/t", str(n * 60)], creationflags=quiet); return "D'accord, ton PC s'éteint dans %d minutes. Dis annule l'extinction pour arrêter." % n
+    if k == "offcancel": return "C'est annulé." if subprocess.run(["shutdown", "/a"], creationflags=quiet, capture_output=True).returncode == 0 else "Aucune extinction n'était prévue."
+    if k in ("extend", "clone"): subprocess.Popen(["displayswitch.exe", "/" + k], creationflags=quiet); return "C'est fait."
+    if k == "screenoff": u.PostMessageW(ctypes.c_void_p(0xFFFF), 0x112, 0xF170, 2); return "J'éteins les écrans. Bouge la souris pour les rallumer."
+    if k in ("dark", "light"):
+        import winreg
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as h:
+            for n in ("AppsUseLightTheme", "SystemUsesLightTheme"): winreg.SetValueEx(h, n, 0, winreg.REG_DWORD, int(k == "light"))
+        u.SendMessageTimeoutW(ctypes.c_void_p(0xFFFF), 0x1A, 0, ctypes.c_wchar_p("ImmersiveColorSet"), 2, 500, None); return "Thème %s activé." % ("clair" if k == "light" else "sombre")
+    if k == "disk":
+        o = []
+        for x in "CDEFGH":
+            try: s = shutil.disk_usage(x + ":\\"); o.append("%s libres sur %s, sur %s" % (big(s.free), x, big(s.total)))
+            except OSError: pass
+        return "Il reste " + ", et ".join(o[:3]) + "."
+    kr.GetTickCount64.restype = ctypes.c_ulonglong; mn = kr.GetTickCount64() // 60000; up = "%d heure%s et %d minutes" % (mn // 60, "s" if mn >= 120 else "", mn % 60) if mn >= 60 else "%d minutes" % mn
+    if k == "uptime": return "Ton PC est allumé depuis %s." % up
+    if k == "battery":
+        p = PWR(); kr.GetSystemPowerStatus(ctypes.byref(p)); return "Ce PC n'a pas de batterie." if p.pct > 100 or p.flag & 128 else "Batterie du PC à %d pour cent." % p.pct
+    if k == "state":
+        m = MEM(); m.n = ctypes.sizeof(m); kr.GlobalMemoryStatusEx(ctypes.byref(m)); return "Mémoire utilisée à %d pour cent, %s libres sur le disque, allumé depuis %s." % (m.load, big(shutil.disk_usage("C:\\").free), up)
+    return "Je ne sais pas encore faire ça sur le PC."
+def dm_ok(title, name):
+    """Le titre de Discord doit montrer un message privé avec cette personne : « @Nom - Discord »."""
+    t = title.strip(); t = re.sub(r"^\(\d+\)\s*|^[•●]\s*", "", t); t = re.sub(r"^Discord\s*[|-]\s*|\s*[|-]\s*Discord$", "", t).strip()
+    return not re.search(r"[#|]", t) and t.lower() not in ("", "discord", "amis", "friends") and fits(name, t.lstrip("@")) >= 2
+def dm(a):
+    """Écrit à une personne dans la fenêtre Discord ouverte, après ton « oui » sur le téléphone."""
+    try: d = json.loads(a); to, text = re.sub(r"[\r\n]", " ", str(d["to"])).strip().lstrip("@")[:40], str(d["text"])[:1500]
+    except (ValueError, KeyError, TypeError): return "Je n'ai pas compris."
+    u = ctypes.windll.user32; w = discord_window()
+    if not w: return "Discord n'est pas ouvert à l'écran sur ton PC. Ouvre sa fenêtre et redemande-moi."
+    if not to_front(w): return "Windows ne me laisse pas passer sur Discord. Clique une fois sur Discord et redemande-moi."
+    here = lambda: front_title()[0] == w
+    chord(CT, 0x4B); time.sleep(.7)
+    if not here(): return "La fenêtre a changé, je n'ai rien envoyé."
+    write_text("@" + to); time.sleep(1.3)
+    if not here(): return "La fenêtre a changé, je n'ai rien envoyé."
+    key(0x0D); time.sleep(1.5); _, t = front_title()
+    if not here() or not dm_ok(t, to): key(0x1B); return "Je n'ai pas trouvé la conversation avec %s sur Discord. Je n'ai rien envoyé." % to
+    write_text(text); time.sleep(.3)
+    if not here() or front_title()[1] != t: return "La conversation a changé, je n'ai rien envoyé."
+    key(0x0D); return "C'est envoyé à %s sur Discord." % to
+ALL = """MESSAGES
+Envoie un message à maman que j'arrive
+Envoie un message à Tiziano sur Discord que je joue ce soir   (PC allumé, Discord ouvert)
+Écris à Tiziano sur Snap que salut   (aussi Insta, WhatsApp, Messenger, TikTok, Telegram)
+Ils m'ont dit quoi ?   Ils m'ont dit quoi sur Snap ?   Tiziano m'a dit quoi ?
+Réponds à Tiziano que oui   Appelle maman
+
+PC
+Allume mon PC   Éteins mon PC   Mets mon PC en veille   Redémarre mon PC   Verrouille mon PC
+Éteins mon PC dans 30 minutes   Annule l'extinction
+Vide la corbeille   Nettoie mon PC   Ouvre le dossier téléchargements   Combien il reste de place
+Ouvre Fortnite sur mon PC   Ferme Discord sur mon PC   Mets-moi en mode travail
+Nouvel onglet   Ferme l'onglet   Rouvre l'onglet   Onglet suivant   Actualise la page
+Réduis tout   Agrandis la fenêtre   Fenêtre à gauche   Fenêtre à droite   Ferme la fenêtre   Plein écran
+Mets le son à 30 sur mon PC   Coupe le son sur mon PC   Pause sur mon PC
+Clippe ça   Enregistre l'écran   Fais une capture d'écran sur mon PC
+Mode sombre   Mode clair   Éteins l'écran sur mon PC   Étends l'écran   Gestionnaire des tâches
+Copie, colle, annule, enregistre, sélectionne tout, zoome   (ajoute « sur mon PC »)
+Écris bonjour tout le monde sur mon PC   Ouvre les réglages du son sur mon PC
+Coupe l'appel Discord   Coupe mon micro   Décroche   Refuse l'appel   Fais-moi un serveur Discord gaming
+
+TÉLÉPHONE
+Ouvre TikTok   Défile 14 TikTok   Like ce TikTok   Vidéo précédente   Abonne-toi   Ouvre les commentaires
+Appuie sur Suivant   Descends   Reviens en arrière   Retour à l'accueil   Montre mes applis ouvertes
+Montre mes notifications   Fais une capture d'écran   Verrouille mon téléphone   Prends une photo
+Ouvre les réglages du bluetooth   Mets le wifi   Mets mon téléphone en vibreur   Fais sonner mon téléphone
+Allume la lampe   Monte le son   Mets un réveil à 7 heures   Mets un minuteur de 10 minutes
+
+LE RESTE
+Allume ma PlayStation   Mets mes likes   Mets Angerfist   Musique suivante   Mets Shrek sur Netflix
+Quelle heure est-il   Quel temps fait-il demain   Combien font 12 fois 8   Ajoute du lait à ma liste
+Emmène-moi à Namur   Pile ou face   Et toutes tes questions."""
 def act(c, a, how=""):
     if c == "open": return open_app(a, how != "strict")
     if c == "scene":
@@ -426,6 +567,8 @@ def act(c, a, how=""):
         webbrowser.open(a); return "J'ouvre le site sur ton PC."
     if c == "press": return press(a)
     if c == "dcall": return dcall(a)
+    if c == "sys": return sysdo(a)
+    if c == "dm": return dm(a)
     if c == "server": return server_start(a)
     if c == "serverok": return server_go()
     if c == "close": return close_app(a)
@@ -993,7 +1136,13 @@ def main():
         tabs[n] = tk.Button(bar, text=n, command=lambda n=n: tab(n), bg=BG, activebackground=BG, activeforeground=AMB, relief="flat", bd=0, cursor="hand2", highlightthickness=0); tabs[n].pack(side="left", padx=(0, px(2)), pady=px(4))
     talk = pages["Parler"]; tk.Label(talk, text="Écris ce que tu dirais à Nora. C'est ton téléphone qui le fait.", font=F(10), bg=BG, fg=DIM).pack(anchor="w", padx=px(24), pady=(px(12), px(6)))
     tr = tk.Frame(talk, bg=BG); tr.pack(fill="x", padx=px(24)); ask = entry(tr); ask.pack(side="left", fill="x", expand=True, ipady=px(6))
-    out = tk.Text(talk, height=11, width=20, font=F(11), bg=CARD, fg=INK, relief="flat", wrap="word", padx=px(14), pady=px(10), highlightthickness=0, state="disabled"); out.tag_config("moi", foreground=DIM); out.tag_config("nora", foreground=INK)
+    def show_all():
+        w = tk.Toplevel(r); w.title("Tout ce que Nora sait faire"); w.configure(bg=BG); x = tk.Text(w, width=96, height=34, font=F(10), bg=BG, fg=INK, relief="flat", wrap="word", padx=px(18), pady=px(14), highlightthickness=0, spacing1=px(3)); x.pack(side="left", fill="both", expand=True); sb = tk.Scrollbar(w, command=x.yview); sb.pack(side="right", fill="y"); x.config(yscrollcommand=sb.set)
+        x.tag_config("t", foreground=AMB, font=F(12, "bold"))
+        for l in ALL.split("\n"): x.insert("end", l + "\n", "t" if l.isupper() else "")
+        x.config(state="disabled")
+    button(talk, "Tout ce que Nora sait faire", show_all).pack(anchor="w", padx=px(24), pady=(px(8), 0))
+    out = tk.Text(talk, height=9, width=20, font=F(11), bg=CARD, fg=INK, relief="flat", wrap="word", padx=px(14), pady=px(10), highlightthickness=0, state="disabled"); out.tag_config("moi", foreground=DIM); out.tag_config("nora", foreground=INK)
     def wrote(who, t): out.config(state="normal"); out.insert("end", ("Toi : " if who == "moi" else "Nora : ") + t + "\n", who); out.see("end"); out.config(state="disabled")
     def order(t):
         t = t.strip()
@@ -1084,7 +1233,7 @@ def main():
     can = pages["Droits"]; tk.Label(can, text="Décoche ce que tu ne veux pas.", font=F(10), bg=BG, fg=DIM).pack(anchor="w", padx=px(24), pady=(px(12), px(4))); NO = {}
     for k, t in (("torch", "Allumer la lampe torche"), ("apps", "Ouvrir des applis (Facebook, Snap, TikTok…)"), ("music", "Mettre de la musique SoundCloud"), ("msg", "Préparer des SMS et des appels"), ("pc", "Allumer, éteindre et commander ce PC"), ("ai", "Répondre aux questions avec l'IA")):
         NO[k] = tk.IntVar(value=1); tk.Checkbutton(can, text=t, variable=NO[k], font=F(10), bg=BG, fg=INK, selectcolor=CARD, activebackground=BG, activeforeground=INK, relief="flat", highlightthickness=0).pack(anchor="w", padx=px(20))
-    tk.Label(can, text="Tes contacts, un par ligne. Exemple :  maman = 0470 12 34 56", font=F(10), bg=BG, fg=DIM).pack(anchor="w", padx=px(24), pady=(px(12), px(4)))
+    tk.Label(can, text="Tes contacts, un par ligne. Exemple :  maman = 0470 12 34 56, snap son_pseudo, insta son_pseudo", font=F(10), bg=BG, fg=DIM).pack(anchor="w", padx=px(24), pady=(px(12), px(4)))
     ct = tk.Text(can, height=7, width=20, font=F(11), bg="#0e0b14", fg=INK, insertbackground=AMB, relief="flat", padx=px(10), pady=px(8), highlightthickness=1, highlightbackground="#352c45", highlightcolor=AMB); ct.pack(fill="x", padx=px(24), pady=(0, px(8)))
     page = pages["Réglages"]; form = tk.Frame(page, bg=BG); form.pack(fill="x", padx=px(24), pady=px(8)); form.columnconfigure(1, weight=1); W = {}; row = [0]
     def line(t, w, extra=None):
@@ -1194,7 +1343,7 @@ def main():
                 elif k == "restart": subprocess.Popen([sys.executable, os.path.abspath(__file__), "--again", "--updated"]); keep.close(); os._exit(0)
                 elif k == "cmd":
                     c = d.get("c")
-                    if c in ("open", "close", "vol", "media", "find", "site", "scene", "server", "serverok", "press", "dcall"): threading.Thread(target=lambda c=c, a=str(d.get("a", ""))[:2000], w=d.get("how", ""): (lambda t: tell({"t": "done", "text": t, "nf": bool(w) and t.startswith("Je ne trouve pas")}))(act(c, a, w)), daemon=True).start()
+                    if c in ("open", "close", "vol", "media", "find", "site", "scene", "server", "serverok", "press", "dcall", "sys", "dm"): threading.Thread(target=lambda c=c, a=str(d.get("a", ""))[:2000], w=d.get("how", ""): (lambda t: tell({"t": "done", "text": t, "nf": bool(w) and t.startswith("Je ne trouve pas")}))(act(c, a, w)), daemon=True).start()
                     elif c == "lock": tell({"t": "done", "text": "Ton PC est verrouillé."}); power("lock")
                     elif c in ("off", "restart", "sleep"): tell({"t": "done", "text": "D'accord, dans dix secondes. Tu peux annuler sur l'écran."}); countdown(c)
         except queue.Empty: pass

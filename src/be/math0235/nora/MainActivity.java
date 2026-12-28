@@ -402,6 +402,12 @@ public class MainActivity extends Activity {
             return go(new Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, hh).putExtra(AlarmClock.EXTRA_MINUTES, mm).putExtra(AlarmClock.EXTRA_MESSAGE, "Nora").putExtra(AlarmClock.EXTRA_SKIP_UI, true));
         }
         boolean go(Intent i) { try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (Exception e) { return false; } }
+        @JavascriptInterface public boolean ringer(String k) { try { am.setRingerMode("ring".equals(k) ? AudioManager.RINGER_MODE_NORMAL : AudioManager.RINGER_MODE_VIBRATE); return true; } catch (Exception e) { return false; } }
+        /** Ouvre une page de réglages d'Android, ou l'appareil photo. */
+        @JavascriptInterface public boolean settings(String k) {
+            String a = "camera".equals(k) ? MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA : "bluetooth".equals(k) ? Settings.ACTION_BLUETOOTH_SETTINGS : "wifi".equals(k) ? Settings.ACTION_WIFI_SETTINGS : k.contains("avion") ? Settings.ACTION_AIRPLANE_MODE_SETTINGS : "gps".equals(k) || "localisation".equals(k) ? Settings.ACTION_LOCATION_SOURCE_SETTINGS : "ecran".equals(k) || "luminosite".equals(k) ? Settings.ACTION_DISPLAY_SETTINGS : "son".equals(k) ? Settings.ACTION_SOUND_SETTINGS : "batterie".equals(k) ? Intent.ACTION_POWER_USAGE_SUMMARY : k.startsWith("appli") ? Settings.ACTION_APPLICATION_SETTINGS : "stockage".equals(k) ? Settings.ACTION_INTERNAL_STORAGE_SETTINGS : k.startsWith("partage") ? Settings.ACTION_WIRELESS_SETTINGS : Settings.ACTION_SETTINGS;
+            return go(new Intent(a)) || go(new Intent(Settings.ACTION_SETTINGS));
+        }
         @JavascriptInterface public void page(String which) {
             String u = "gemini".equals(which) ? "https://aistudio.google.com/apikey" : "claude".equals(which) ? "https://platform.claude.com/settings/keys" : "discorddev".equals(which) ? "https://discord.com/developers/applications" : null;
             if (u != null) go(new Intent(Intent.ACTION_VIEW, Uri.parse(u)));

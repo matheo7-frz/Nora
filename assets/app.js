@@ -133,7 +133,7 @@ function handle(text, again) {
     case 'modeedit': return editMode(i);
     case 'open': return launch(i.app, i.tel, function () { if (!again && i.app.split(' ').length > 2) return ask(text); miss(i.app); say("Je ne connais pas " + i.app + '. Ajoute ce nom dans Nora sur ton PC.'); });
     case 'pc': { var mac = get('mac'); if (!N.linkPc() && !N.ip()) return say(NOWIFI); if (N.linkPc()) return say('Ton PC est déjà allumé.'); return mac ? N.wake(mac) : say("Ouvre d'abord Nora une fois sur ton PC, pour que je le connaisse."); }
-    case 'pccmd': return pcDo(i.c, i.a);
+    case 'pccmd': if (i.k === 'bin' || i.k === 'temp') return question(i.k === 'bin' ? "Je vide la corbeille du PC ? On ne pourra pas revenir en arrière." : 'Je supprime les vieux fichiers temporaires du PC ?', function (a) { B.yes(a) ? pcDo(i.c, i.a) : say("D'accord, je ne touche à rien."); }); return pcDo(i.c, i.a);
     case 'ps': return psOn(i.n);
     case 'press': return press(i);
     case 'server': return pcDo('server', JSON.stringify({ name: i.name, theme: i.theme }));
@@ -152,7 +152,8 @@ function handle(text, again) {
     case 'list': { var li = parse(get('list')) || []; return say(li.length ? 'Sur ta liste : ' + li.join(', ') + '.' : 'Ta liste est vide.'); }
     case 'listclear': set('list', '[]'); return say("J'ai vidé ta liste.");
     case 'messages': return readMsgs(i.app, i.who);
-    case 'reply': return MSG ? reply(i) : sms(i.to);
+    case 'reply': return write(i);
+    case 'phone': return phone(i);
     case 'call': { var ct = person('à ' + i.to); return !ct.msg ? say(noOne(ct.named)) : !front && (!N.canBg() || N.locked()) ? say("Pour appeler, déverrouille ton téléphone et ouvre Nora.") : say("J'ouvre l'appel vers " + ct.msg.from + '.', function () { N.dial(ct.msg.key); idle(); }); }
     default: return ask(i.text);
   }
@@ -332,33 +333,68 @@ function readMsgs(app, who) {
   if (!l.length) return say("Je n'ai pas de message récent.");
   say((l.length > 1 ? 'Tu as ' + l.length + ' messages. ' : '') + l.slice(0, 5).map(function (m) { return m.from + ', sur ' + m.app + ' : ' + m.text.slice(0, 300); }).join('. '));
 }
-function people() { return get('contacts').split('\n').map(function (l) { var p = l.split('='); return { from: B.clean(p[0]), key: (p[1] || '').replace(/[^\d+]/g, ''), app: 'SMS', time: 0 }; }).filter(function (c) { return c.from && c.key.length > 2; }); }
+// « maman = 0470 12 34 56, discord math_x, snap abc » : le numéro, puis les pseudos si tu veux
+var NETS = { discord: 'Discord', snap: 'Snapchat', insta: 'Instagram', messenger: 'Messenger', whatsapp: 'WhatsApp', tiktok: 'TikTok', telegram: 'Telegram' };
+var NETRE = /\s*(?:(?:sur|par|avec|dans)\s+)?\b(discord|snap(?:chat)?|insta(?:gram)?|messenger|facebook|whats\s?app|tik\s?tok|telegram)\b/i;
+function people() { return get('contacts').split('\n').map(function (l) { var p = l.split('='), a = p.slice(1).join('=').split(','), ids = {}; a.forEach(function (x) { var m = /^\s*(discord|snap|insta|messenger|tiktok|telegram)\w*\s*:?\s*@?(\S+)\s*$/i.exec(x); if (m) ids[m[1].toLowerCase()] = m[2]; }); return { from: B.clean(p[0]), key: /[a-z]/i.test(a[0] || '') ? '' : (a[0] || '').replace(/[^\d+]/g, ''), ids: ids, app: 'SMS', time: 0 }; }).filter(function (c) { return c.from && (c.key.length > 2 || Object.keys(c.ids).length); }); }
 function person(to) { return B.target(to, people()); }
 function noOne(n) { return people().length ? 'Je n\'ai pas le numéro de ' + (n || 'cette personne') + '. Ajoute-le dans Nora sur ton PC.' : "Ajoute d'abord tes contacts dans Nora sur ton PC."; }
-function sms(to, wa0) {
-  var wa = /\s*(?:(?:sur|par|avec|dans)\s+)?whats\s?app(?=\s|$)/i, onWa = wa0 || wa.test(to); to = to.replace(wa, '').trim();
-  if (/(^|\s)(discord|tiktok|snap|snapchat|insta|instagram|messenger)(\s|$)/.test(B.flat(to))) return say("Je peux écrire en premier par SMS ou sur WhatsApp. Pour les autres, je peux répondre quand tu reçois un message.");
-  if (!to) return question('À qui ?', function (x) { sms(/^(a|au)\s/.test(B.flat(x)) ? x : 'à ' + x, onWa); });
-  if (!/^(a|au)\s/.test(B.flat(to))) return say("Dis-moi à qui. Par exemple : envoie un message à maman.");
-  var t = person(to); if (!t.msg) return say(noOne(t.named));
-  function go(x) { x = x.charAt(0).toUpperCase() + x.slice(1); sendIt(t.msg, x, onWa); }
-  t.text ? go(t.text) : question("Qu'est-ce que je lui dis ?", go);
+// sépare l'appli du reste, sans toucher au texte du message
+function netOf(to) { var i = to.search(/\s(?:que\s|qu['’]|:|,)/i), a = i < 0 ? to : to.slice(0, i), b = i < 0 ? '' : to.slice(i), m = NETRE.exec(a); if (!m) return { net: '', to: to }; var n = B.flat(m[1]).replace(/\s/g, ''); return { net: n === 'facebook' ? 'messenger' : n.replace(/^snapchat$/, 'snap').replace(/^instagram$/, 'insta'), to: (a.slice(0, m.index) + ' ' + a.slice(m.index + m[0].length) + b).trim() }; }
+function write(i) {
+  if (i.auto || !i.to) return MSG ? reply(i) : sms(i.to);
+  var x = netOf(i.to); if (!/^(a|au)\s/.test(B.flat(x.to))) return MSG ? reply(i) : sms(i.to);
+  // une notification de cette personne est encore là : on répond directement dessus, dans n'importe quelle appli
+  if (MSG) { var can = msgs(x.net).filter(function (m) { return m.canReply && (x.net || !/discord/i.test(m.app) || true); }), h = B.target(x.to, can); if (h.msg) return h.text ? confirm(h.msg, h.text) : question("Qu'est-ce que je lui dis ?", function (y) { confirm(h.msg, y); }); }
+  sms(x.to, x.net);
 }
+function sms(to, net) {
+  if (!to) return question('À qui ?', function (x) { write({ to: /^(a|au)\s/.test(B.flat(x)) ? x : 'à ' + x }); });
+  if (!net) { var x = netOf(to); net = x.net; to = x.to; }
+  if (!/^(a|au)\s/.test(B.flat(to))) return say("Dis-moi à qui. Par exemple : envoie un message à maman.");
+  var t = person(to), who = t.msg, text = t.text;
+  if (!who && net === 'discord') { var m = /^(?:à|a|au)\s+(.+?)(?:\s+(?:que\s+|qu['’]|:\s*)(.+))?$/i.exec(to); if (m) { who = { from: m[1], key: '', ids: {} }; text = m[2] || ''; } }
+  if (!who) return say(noOne(t.named));
+  function go(x) { x = x.charAt(0).toUpperCase() + x.slice(1); sendIt(who, x, net); }
+  text ? go(text) : question("Qu'est-ce que je lui dis ?", go);
+}
+// ouvre la bonne conversation : seulement avec un pseudo exact, jamais au hasard
+var CHAT = { snap: ['com.snapchat.android', 'https://www.snapchat.com/add/', 'discuter|chat|envoyer un chat|message'], insta: ['com.instagram.android', 'https://ig.me/m/', 'contacter|message|envoyer un message|ecrire'], messenger: ['com.facebook.orca', 'https://m.me/', 'message|envoyer un message'], tiktok: ['com.zhiliaoapp.musically', 'https://www.tiktok.com/@', 'message|messages|envoyer un message'], telegram: ['org.telegram.messenger', 'https://t.me/', 'envoyer un message|message|send message'], discord: ['com.discord', 'https://discord.com/users/', 'message|envoyer un message'] };
 // demande toujours « j'envoie ? » avant, et n'envoie que sur un vrai oui
-function sendIt(p, x, onWa) {
-  var closed = !front && (!N.canBg() || N.locked());
-  if (onWa && !N.handsOk()) return say("Pour WhatsApp, il me faut mes mains. Installe-les depuis Nora sur ton PC, page Messages.");
-  if (onWa && closed) return say("Pour WhatsApp, déverrouille ton téléphone. Par SMS, je peux l'envoyer écran verrouillé.");
-  if (!onWa && (!N.smsOk() || p.key.replace(/\D/g, '').length < 8)) return old(x);
+function sendIt(p, x, net) {
+  var closed = !front && (!N.canBg() || N.locked()), id = net && p.ids[net], viaPc = net === 'discord' && !!N.linkPc();
+  if (net && !viaPc) {
+    if (net === 'discord' && !/^\d{17,20}$/.test(id || '')) return say("Pour écrire en premier sur Discord, il me faut ton PC allumé, avec Discord ouvert.");
+    if (net !== 'whatsapp' && !id) return say("Il me faut le pseudo " + NETS[net] + ' de ' + p.from + '. Ajoute-le à côté de son numéro, dans Nora sur ton PC.');
+    if (net === 'whatsapp' && p.key.length < 8) return say(noOne(p.from));
+    if (!N.handsOk()) return say('Pour ' + NETS[net] + ', il me faut mes mains. Installe-les depuis Nora sur ton PC, page Messages.');
+    if (closed || N.locked()) return say('Pour ' + NETS[net] + ", déverrouille ton téléphone. Par SMS, je peux l'envoyer écran verrouillé.");
+  }
+  if (!net && p.key.length < 3) return say(noOne(p.from));
+  if (!net && (!N.smsOk() || p.key.replace(/\D/g, '').length < 8)) return old(x);
   var tries = 0;
   (function askIt(pre) {
-    question(pre + 'À ' + p.from + (onWa ? ', sur WhatsApp' : ', par SMS') + ' : « ' + x + ' ». J\'envoie ?', function (a) {
-      if (B.yes(a)) { look('think', "J'envoie"); if (!onWa) return N.smsSend(p.key, x); var n = p.key.replace(/^\+/, '').replace(/^00/, '').replace(/^0/, '32'); if (!N.view('https://wa.me/' + n + '?text=' + encodeURIComponent(x), 'com.whatsapp')) return say("Je n'arrive pas à ouvrir WhatsApp."); return N.hands('whatsapp', ''); }
+    question(pre + 'À ' + p.from + (net ? ', sur ' + NETS[net] : ', par SMS') + ' : « ' + x + ' ». J\'envoie ?', function (a) {
+      if (B.yes(a)) return fly();
       if (B.no(a) || ++tries > 1) return say("D'accord, je n'envoie pas.");
       askIt("Je n'ai pas compris. Dis oui ou non. ");
     });
   })('');
-  function old(x) { if (closed) return say("Pour envoyer un message, déverrouille ton téléphone et ouvre Nora."); x = x.charAt(0).toUpperCase() + x.slice(1); say("Ton message pour " + p.from + " est prêt. Touche Envoyer.", function () { N.sms(p.key, x); idle(); }); }
+  function fly() {
+    look('think', "J'envoie"); if (!net) return N.smsSend(p.key, x);
+    if (viaPc) return pcDo('dm', JSON.stringify({ to: id && !/^\d+$/.test(id) ? id : p.from, text: x }));
+    if (net === 'whatsapp') { var n = p.key.replace(/^\+/, '').replace(/^00/, '').replace(/^0/, '32'); if (!N.view('https://wa.me/' + n + '?text=' + encodeURIComponent(x), 'com.whatsapp')) return say("Je n'arrive pas à ouvrir WhatsApp."); return N.hands('whatsapp', ''); }
+    var c = CHAT[net]; if (!N.view(c[1] + encodeURIComponent(id), c[0])) return say("Je n'arrive pas à ouvrir " + NETS[net] + '.'); N.hands('chat', JSON.stringify({ pkg: c[0], open: c[2], text: x }));
+  }
+  function old(x) { if (closed) return say("Pour envoyer un message, déverrouille ton téléphone et ouvre Nora."); say("Ton message pour " + p.from + " est prêt. Touche Envoyer.", function () { N.sms(p.key, x); idle(); }); }
+}
+// ---------- le téléphone ----------
+function phone(i) {
+  if (i.k === 'find') { N.volume(100); return say('Je suis là ! Je suis là ! Je suis là ! Suis ma voix. Je suis là !'); }
+  if (i.k === 'vibrate' || i.k === 'ring') return say(N.ringer(i.k) ? (i.k === 'ring' ? 'La sonnerie est remise.' : 'Ton téléphone est en vibreur.') : "Le téléphone ne me laisse pas changer la sonnerie.");
+  if (!front && (!N.canBg() || N.locked())) return say("Déverrouille d'abord ton téléphone.");
+  if (i.k === 'camera') { N.settings('camera'); return idle(); }
+  say(/bluetooth|wifi|avion|gps|localisation|partage/.test(i.v || '') ? "Android ne me laisse pas le changer seule. Je t'ouvre la page, il reste une touche." : 'Voilà les réglages.', function () { N.settings(i.v || ''); idle(); });
 }
 // ---------- les mains ----------
 function press(i) {
@@ -371,11 +407,12 @@ function press(i) {
 }
 function handed(d) {
   if (d.t === 'halt') return;
-  var NAMES = { like: "C'est liké.", follow: "C'est fait, tu es abonné.", comments: 'Voilà les commentaires.', fav: "C'est dans tes favoris.", play: "C'est fait.", lock: '', shot: 'Capture faite.' };
+  var NAMES = { like: "C'est liké.", follow: "C'est fait, tu es abonné.", comments: 'Voilà les commentaires.', fav: "C'est dans tes favoris.", play: "C'est fait.", lock: '', shot: 'Capture faite.', notifs: 'Voilà.', quick: 'Voilà.' };
   if (d.t === 'swipe' && d.code === 1) { $('nora').textContent = 'Je défile. Dis stop pour arrêter.'; return idle(); }
   if (d.code === 1 && d.t === 'lock') return idle();
   if (d.code === 1 && NAMES[d.t]) return say(NAMES[d.t]);
   if (d.code === 6) return say("C'était déjà fait.");
+  if (d.t === 'chat') return say(d.code === 1 ? "C'est envoyé." : d.code === 7 ? "Le message est écrit, mais je n'ai pas trouvé le bouton Envoyer. Touche-le." : d.code === 5 || d.code === 0 ? "Mes mains ne sont pas activées. Va dans Nora sur ton PC, page Messages." : "Je n'ai pas réussi à ouvrir la conversation. Je n'ai rien envoyé.");
   if (d.t === 'whatsapp') return say(d.code === 1 ? "C'est envoyé." : d.code === 2 ? "Le message est écrit dans WhatsApp, mais je n'ai pas trouvé le bouton Envoyer." : "Mes mains ne sont pas activées. Le message est prêt dans WhatsApp.");
   say(d.code === 1 ? "C'est fait." : d.code === 2 ? (d.t === 'press' ? "Je ne vois pas ce bouton à l'écran." : "Je n'y arrive pas ici.") : d.code === 3 ? "Ici, je n'appuie pas : c'est un endroit sensible." : "Mes mains ne sont pas activées. Va dans Nora sur ton PC, page Messages.");
 }
@@ -414,7 +451,7 @@ function speaker(then) {
 }
 function ask(text) {
   history_.push({ role: 'user', text: text }); history_ = history_.slice(-11); while (history_[0].role !== 'user') history_.shift();
-  var sys = "Tu es Nora, l'assistante vocale personnelle de Matheo. Tu parles français, tu le tutoies, tu es chaleureuse et directe. Ta réponse est lue à voix haute : une ou deux phrases courtes, mots simples, sans liste, sans emoji, sans markdown. Si tu n'es pas sûre ou si l'info a pu changer récemment, dis-le. Tu peux agir sur le téléphone et le PC. Si l'utilisateur demande une action, même mal dite, réponds UNIQUEMENT par une balise [FAIRE: commande], ou plusieurs balises à la suite s'il y a plusieurs actions, avec ces commandes : cherche TITRE sur Netflix (ou YouTube, Prime Video, Disney plus, Twitch, Kick, TikTok, Spotify, Google, Amazon, Play Store) | cherche TITRE sur Netflix sur mon PC | emmène-moi à LIEU | lis mes messages | lis les messages de NOM | réponds à NOM que TEXTE | envoie un message à NOM que TEXTE | appelle NOM | ouvre APPLI | coupe l'appel Discord | coupe mon micro | décroche | refuse l'appel | défile NOMBRE vidéos | vidéo précédente | like cette vidéo | abonne-toi | ouvre les commentaires | mets la vidéo en pause | fais une capture d'écran | appuie sur BOUTON | appuie sur BOUTON sur mon PC | fais un serveur Discord THEME qui s'appelle NOM | ouvre APPLI sur mon PC | ouvre le site NOM | ouvre le site NOM sur mon PC | ferme APPLI sur mon PC | allume mon PC | allume ma PlayStation | éteins mon PC | mets mon PC en veille | mode NOM (modes qui existent : " + modes().map(function (m) { return m.name; }).join(', ') + ") | monte le son de mon PC | mets RECHERCHE | mets mes likes | suivante | stop | volume à 50 | mets un minuteur de 10 minutes | rappelle-moi dans 10 minutes de TEXTE | mets un réveil à 7h30 | météo à VILLE | allume la lampe | éteins la lampe | ajoute TEXTE à ma liste | lis ma liste | niveau de batterie. N'invente jamais un nom ou un texte. Si l'action n'est pas dans cette liste, dis simplement que tu ne sais pas encore la faire. Ne prétends jamais avoir fait quelque chose. Si ce n'est pas une action, réponds normalement. On est le " + new Date().toLocaleString('fr-BE', { dateStyle: 'full', timeStyle: 'short' }) + '.';
+  var sys = "Tu es Nora, l'assistante vocale personnelle de Matheo. Tu parles français, tu le tutoies, tu es chaleureuse et directe. Ta réponse est lue à voix haute : une ou deux phrases courtes, mots simples, sans liste, sans emoji, sans markdown. Si tu n'es pas sûre ou si l'info a pu changer récemment, dis-le. Tu peux agir sur le téléphone et le PC. Si l'utilisateur demande une action, même mal dite, réponds UNIQUEMENT par une balise [FAIRE: commande], ou plusieurs balises à la suite s'il y a plusieurs actions, avec ces commandes : cherche TITRE sur Netflix (ou YouTube, Prime Video, Disney plus, Twitch, Kick, TikTok, Spotify, Google, Amazon, Play Store) | cherche TITRE sur Netflix sur mon PC | emmène-moi à LIEU | lis mes messages | lis les messages de NOM | réponds à NOM que TEXTE | envoie un message à NOM que TEXTE | appelle NOM | ouvre APPLI | coupe l'appel Discord | coupe mon micro | décroche | refuse l'appel | envoie un message à NOM sur Discord que TEXTE (aussi sur Snap, Insta, WhatsApp, Messenger, TikTok, Telegram) | ils m'ont dit quoi sur APPLI | vide la corbeille | nettoie mon PC | éteins mon PC dans N minutes | annule l'extinction | ouvre le dossier téléchargements (ou documents, images, vidéos) | nouvel onglet | ferme l'onglet | rouvre l'onglet | onglet suivant | actualise la page | réduis tout | agrandis la fenêtre | réduis la fenêtre | ferme la fenêtre | fenêtre à gauche | fenêtre à droite | change de fenêtre | plein écran | mets le son à N sur mon PC | clippe ça | enregistre l'écran | mode sombre | mode clair | éteins l'écran sur mon PC | gestionnaire des tâches | copie sur mon PC | colle sur mon PC | annule sur mon PC | enregistre sur mon PC | écris TEXTE sur mon PC | combien il reste de place sur mon PC | l'état de mon PC | montre mes notifications | ouvre les réglages du bluetooth | prends une photo | fais sonner mon téléphone | mets mon téléphone en vibreur | défile NOMBRE vidéos | vidéo précédente | like cette vidéo | abonne-toi | ouvre les commentaires | mets la vidéo en pause | fais une capture d'écran | appuie sur BOUTON | appuie sur BOUTON sur mon PC | fais un serveur Discord THEME qui s'appelle NOM | ouvre APPLI sur mon PC | ouvre le site NOM | ouvre le site NOM sur mon PC | ferme APPLI sur mon PC | allume mon PC | allume ma PlayStation | éteins mon PC | mets mon PC en veille | mode NOM (modes qui existent : " + modes().map(function (m) { return m.name; }).join(', ') + ") | monte le son de mon PC | mets RECHERCHE | mets mes likes | suivante | stop | volume à 50 | mets un minuteur de 10 minutes | rappelle-moi dans 10 minutes de TEXTE | mets un réveil à 7h30 | météo à VILLE | allume la lampe | éteins la lampe | ajoute TEXTE à ma liste | lis ma liste | niveau de batterie. N'invente jamais un nom ou un texte. Si l'action n'est pas dans cette liste, dis simplement que tu ne sais pas encore la faire. Ne prétends jamais avoir fait quelque chose. Si ce n'est pas une action, réponds normalement. On est le " + new Date().toLocaleString('fr-BE', { dateStyle: 'full', timeStyle: 'short' }) + '.';
   var sp = speaker(function () { if (musicOn || resumeAfter) idle(); else hear(true); });
   ai(history_, sys, function (r, e) {
     if (r) history_.push({ role: 'model', text: r }); else history_.pop();

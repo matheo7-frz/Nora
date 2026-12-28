@@ -18,6 +18,8 @@ public class Hands extends AccessibilityService {
             if ("home".equals(t)) { d.done(performGlobalAction(GLOBAL_ACTION_HOME) ? 1 : 2); return; }
             if ("whatsapp".equals(t)) { whatsapp(d, 0); return; }
             if ("halt".equals(t)) { turn++; d.done(1); return; }
+            if ("notifs".equals(t) || "quick".equals(t)) { d.done(performGlobalAction("quick".equals(t) ? GLOBAL_ACTION_QUICK_SETTINGS : GLOBAL_ACTION_NOTIFICATIONS) ? 1 : 2); return; }
+            if ("chat".equals(t)) { org.json.JSONObject o = new org.json.JSONObject(q); chat(d, o.getString("pkg"), o.getString("open"), o.getString("text"), 0, false); return; }
             if ("recents".equals(t)) { d.done(performGlobalAction(GLOBAL_ACTION_RECENTS) ? 1 : 2); return; }
             if ("lock".equals(t) || "shot".equals(t)) { d.done(Build.VERSION.SDK_INT >= 28 && performGlobalAction("lock".equals(t) ? 8 : 9) ? 1 : 2); return; }
             AccessibilityNodeInfo r = getRootInActiveWindow(); if (r == null) { d.done(2); return; }
@@ -58,6 +60,46 @@ public class Hands extends AccessibilityService {
         ArrayDeque<AccessibilityNodeInfo> l = new ArrayDeque<AccessibilityNodeInfo>(); l.add(r); int seen = 0;
         while (!l.isEmpty() && seen++ < 4000) { AccessibilityNodeInfo n = l.poll(); if (n.isScrollable() && n.isVisibleToUser() && n.performAction(down ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) return true; for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = n.getChild(i); if (c != null) l.add(c); } }
         return false;
+    }
+    static final Set<String> CHATS = new HashSet<String>(Arrays.asList("com.snapchat.android", "com.instagram.android", "com.facebook.orca", "com.zhiliaoapp.musically", "org.telegram.messenger", "com.discord"));
+    static final int IME_ENTER = 16908372;   // accessibilityActionImeEnter, Android 11 et plus
+    /** La conversation est ouverte par un lien avec le pseudo exact : touche « Message » si besoin, écrit, puis envoie. */
+    void chat(final Done d, final String pkg, final String open, final String text, final int n, final boolean opened) {
+        if (!CHATS.contains(pkg)) { d.done(3); return; } boolean now = opened;
+        try {
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            if (r != null && n > 1 && pkg.contentEquals(String.valueOf(r.getPackageName()))) {
+                final AccessibilityNodeInfo box = box(r);
+                if (box != null) {
+                    Bundle b = new Bundle(); b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text); box.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+                    if (!box.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)) { d.done(2); return; }
+                    h.postDelayed(new Runnable() { public void run() { push(d, pkg, text, 0); } }, 700); return;
+                }
+                if (!opened) for (String o : open.split("\\|")) { AccessibilityNodeInfo b = exact(r, o); if (b != null && click(b)) { now = true; break; } }
+            }
+        } catch (Exception e) {}
+        final boolean was = now; if (n > 18) { d.done(2); return; } h.postDelayed(new Runnable() { public void run() { chat(d, pkg, open, text, n + 1, was); } }, 600);
+    }
+    void push(final Done d, final String pkg, final String text, final int n) {
+        try {
+            AccessibilityNodeInfo r = getRootInActiveWindow(); if (r == null || !pkg.contentEquals(String.valueOf(r.getPackageName()))) { d.done(7); return; }
+            for (String o : new String[]{"envoyer", "send", "envoyer le message", "send message", "envoyer un message"}) { AccessibilityNodeInfo b = exact(r, o); if (b != null && click(b)) { d.done(1); return; } }
+            AccessibilityNodeInfo box = box(r); if (n > 0 && box != null && Build.VERSION.SDK_INT >= 30 && box.performAction(IME_ENTER)) { d.done(1); return; }
+        } catch (Exception e) {}
+        if (n > 2) { d.done(7); return; } h.postDelayed(new Runnable() { public void run() { push(d, pkg, text, n + 1); } }, 500);
+    }
+    /** La zone du message, jamais une recherche, un commentaire ou un mot de passe. */
+    static AccessibilityNodeInfo box(AccessibilityNodeInfo r) {
+        ArrayDeque<AccessibilityNodeInfo> l = new ArrayDeque<AccessibilityNodeInfo>(); l.add(r); int seen = 0; AccessibilityNodeInfo found = null;
+        while (!l.isEmpty() && seen++ < 4000) { AccessibilityNodeInfo n = l.poll();
+            if (n.isEditable() && n.isVisibleToUser() && !n.isPassword()) { String t = Safe.flat(n.getText()) + " " + Safe.flat(n.getContentDescription()) + " " + n.getViewIdResourceName(); if (!t.toLowerCase(Locale.ROOT).matches(".*(recherch|search|comment|legende|caption).*")) found = n; }
+            for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = n.getChild(i); if (c != null) l.add(c); } }
+        return found;
+    }
+    static AccessibilityNodeInfo exact(AccessibilityNodeInfo r, String want) {
+        ArrayDeque<AccessibilityNodeInfo> l = new ArrayDeque<AccessibilityNodeInfo>(); l.add(r); int seen = 0;
+        while (!l.isEmpty() && seen++ < 4000) { AccessibilityNodeInfo n = l.poll(); if (n.isVisibleToUser() && n.isEnabled() && !n.isEditable() && (want.equals(Safe.flat(n.getText())) || want.equals(Safe.flat(n.getContentDescription()))) && target(n) != null) return n; for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = n.getChild(i); if (c != null) l.add(c); } }
+        return null;
     }
     /** Attend la conversation que Nora vient d'ouvrir, puis touche Envoyer. Seulement dans WhatsApp. */
     void whatsapp(final Done d, final int n) {
