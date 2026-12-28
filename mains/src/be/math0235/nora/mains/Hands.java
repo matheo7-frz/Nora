@@ -17,15 +17,31 @@ public class Hands extends AccessibilityService {
             if ("back".equals(t)) { d.done(performGlobalAction(GLOBAL_ACTION_BACK) ? 1 : 2); return; }
             if ("home".equals(t)) { d.done(performGlobalAction(GLOBAL_ACTION_HOME) ? 1 : 2); return; }
             if ("whatsapp".equals(t)) { whatsapp(d, 0); return; }
+            if ("halt".equals(t)) { turn++; d.done(1); return; }
+            if ("recents".equals(t)) { d.done(performGlobalAction(GLOBAL_ACTION_RECENTS) ? 1 : 2); return; }
+            if ("lock".equals(t) || "shot".equals(t)) { d.done(Build.VERSION.SDK_INT >= 28 && performGlobalAction("lock".equals(t) ? 8 : 9) ? 1 : 2); return; }
             AccessibilityNodeInfo r = getRootInActiveWindow(); if (r == null) { d.done(2); return; }
             if (!Safe.app(String.valueOf(r.getPackageName()))) { d.done(3); return; }
             if ("down".equals(t) || "up".equals(t)) { d.done(scroll(r, "down".equals(t)) ? 1 : 2); return; }
+            if ("swipe".equals(t)) { String[] a = q.split(","); int wait = Integer.parseInt(a[1]); boolean ok = scroll(r, true); if (ok) swipe(++turn, Math.min(50, Integer.parseInt(a[0])) - 1, wait > 0 ? wait * 1000 : 1400, String.valueOf(r.getPackageName())); d.done(ok ? 1 : 2); return; }
+            if (Safe.WORDS.containsKey(t)) { AccessibilityNodeInfo[] b = {null}; boolean done = know(r, t, b); d.done(b[0] != null && click(b[0]) ? 1 : done ? 6 : 2); return; }
             if (!"press".equals(t) || !Safe.label(q)) { d.done(3); return; }
             AccessibilityNodeInfo n = find(r, Safe.flat(q)); if (n == null) { d.done(2); return; }
             if (!Safe.label(text(n))) { d.done(3); return; }
             d.done(click(n) ? 1 : 2);
         } catch (Exception e) { d.done(2); }
     } }); }
+    int turn = 0;
+    /** Défile encore n fois. S'arrête si tu dis stop ou si tu changes d'appli. */
+    void swipe(final int my, final int n, final int wait, final String pkg) { if (n > 0) h.postDelayed(new Runnable() { public void run() { try { AccessibilityNodeInfo r = getRootInActiveWindow(); if (my != turn || r == null || !pkg.contentEquals(String.valueOf(r.getPackageName())) || !scroll(r, true)) return; swipe(my, n - 1, wait, pkg); } catch (Exception e) {} } }, wait); }
+    /** Cherche J'aime, Suivre, Commentaires… Répond vrai si c'est déjà fait. */
+    static boolean know(AccessibilityNodeInfo r, String t, AccessibilityNodeInfo[] out) {
+        ArrayDeque<AccessibilityNodeInfo> l = new ArrayDeque<AccessibilityNodeInfo>(); l.add(r); int seen = 0, top = 0; boolean done = false;
+        while (!l.isEmpty() && seen++ < 4000) { AccessibilityNodeInfo n = l.poll();
+            if (n.isVisibleToUser() && !n.isEditable()) { int s = Math.max(Safe.know(t, text(n)), Safe.know(t, Safe.flat(n.getContentDescription()))); if (s > 0 && (n.isSelected() || n.isChecked()) && !"comments".equals(t) && !"play".equals(t)) s = -1; if (s < 0) done = true; else if (s > top && target(n) != null) { top = s; out[0] = n; } }
+            for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = n.getChild(i); if (c != null) l.add(c); } }
+        if (done) out[0] = null; return done;
+    }
     static String text(AccessibilityNodeInfo n) { if (n.isPassword()) return ""; String t = Safe.flat(n.getText()); return t.isEmpty() ? Safe.flat(n.getContentDescription()) : t; }
     static AccessibilityNodeInfo find(AccessibilityNodeInfo r, String want) {
         ArrayDeque<AccessibilityNodeInfo> l = new ArrayDeque<AccessibilityNodeInfo>(); l.add(r); AccessibilityNodeInfo best = null; int top = 0, seen = 0;

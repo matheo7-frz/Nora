@@ -2,7 +2,7 @@
 <style>
 :root{--bg:#000;--ink:#f2ecfa;--dim:#a398b3;--line:#2a2336;--amber:#c58bff;--mint:#7fe0d0;--red:#ff8a75}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.45 sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:var(--bg) radial-gradient(120% 70% at 50% 42%,#120a1f 0,#000 72%) no-repeat;color:var(--ink);font:17px/1.45 sans-serif;overflow:hidden}
 button,input,select{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;min-height:48px}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
@@ -12,12 +12,14 @@ header{display:flex;justify-content:space-between;align-items:center}
 header b{font:700 22px/1 sans-serif-condensed,sans-serif}
 header b{display:flex;align-items:center;gap:10px}header img{width:44px;height:44px}
 header button{color:var(--amber);padding:0 4px}
-#orb{flex:1;min-height:150px;width:100%;display:block;touch-action:manipulation}
+#orb{flex:1;min-height:150px;width:calc(100% + 40px);margin:0 -20px;display:block;touch-action:manipulation}
 #pcst{margin:4px 0 0;font-size:14px;color:var(--red)}#pcst.on{color:var(--mint)}
 #talk{min-height:128px;max-height:38%;overflow:auto;text-align:center}
 #state{color:var(--amber);font-size:15px;margin:0 0 6px}
 #you{color:var(--dim);margin:0 0 4px}
 #nora{font-size:20px;line-height:1.35;margin:0;text-wrap:balance}
+#chips{display:flex;gap:8px;overflow-x:auto;margin:10px -20px 0;padding:0 20px;scrollbar-width:none;flex:none}#chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:44px;padding:0 16px;border-radius:22px;background:#14101b;border:1px solid var(--line);color:#d9cdeb;font-size:15px;white-space:nowrap}.chip:active{background:#2a1f3d}
 #ask{display:flex;gap:8px;margin-top:10px}
 input,select{background:#14101b;border:1px solid var(--line);border-radius:12px;height:50px;padding:0 14px;width:100%;min-width:0}
 input::placeholder{color:#8f84a0}
@@ -39,6 +41,7 @@ input::placeholder{color:#8f84a0}
  <button id="upd" class="go" hidden></button>
  <canvas id="orb" role="button" aria-label="Parler à Nora" tabindex="0"></canvas>
  <div id="talk"><p id="state" role="status"></p><p id="you"></p><p id="nora" aria-live="polite"></p></div>
+ <div id="chips" aria-label="Raccourcis"></div>
  <form id="ask"><input id="txt" placeholder="Écris à Nora" autocomplete="off" aria-label="Écris à Nora"><button class="go">Envoyer</button></form>
 </main>
 <section class="sheet" id="wiz"></section>

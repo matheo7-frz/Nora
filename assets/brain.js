@@ -56,6 +56,20 @@
     if (new RegExp('^(?:refuse|refuser|rejette|ignore)\\s+' + CA + AZ).test(f)) return { do: 'pccmd', c: 'dcall', a: 'deny' };
     // les mains : « appuie sur Envoyer », « descends », « reviens en arrière »
     var hp = /\s+(?:sur|depuis|dans)\s+(?:mon\s+|le\s+|l\s+)?(?:pc|p c|ordi|ordinateur)$/.exec(f), hf = hp ? f.slice(0, hp.index) : f, ht = hp ? t.slice(0, hp.index) : t, hpc = !!hp;
+    // TikTok, vidéos : « défile 14 TikTok », « like ce TikTok », « vidéo précédente »
+    var VD = '(?:tik ?toks?|videos?|reels?|shorts?|posts?|publications?|photos?|storys?|stories|pages?|fois)', hm;
+    if ((hm = new RegExp('^(?:defile|defiler|scrolle?|scroller|fais defiler|fais moi defiler|passe|passer|descends|saute)\\s+(?:de\\s+)?(?:les\\s+|la\\s+|le\\s+|des\\s+)?(?:' + N + ')?\\s*(?:prochaine?s?\\s+)?' + VD + '?(?:\\s+toutes\\s+les\\s+(\\d{1,2})\\s+secondes?)?$').exec(hf)) && (hm[1] || hm[2] || new RegExp('\\s' + VD).test(hf))) return { do: 'press', move: 'swipe', n: hm[2] && !hm[1] ? 50 : Math.max(1, Math.min(50, hm[1] ? num(hm[1]) || 1 : 1)), wait: Math.min(60, +hm[2] || 0), pc: hpc };
+    if (new RegExp('^(?:passe\\s+(?:a\\s+|au\\s+)?(?:la\\s+|l\\s+)?)?' + VD + '\\s+(?:suivante?|d apres|prochaine?)$').test(hf)) return { do: 'press', move: 'swipe', n: 1, wait: 0, pc: hpc };
+    if (new RegExp('^(?:(?:remets|reviens a|retourne a|remonte a)\\s+)?(?:la\\s+|le\\s+|au\\s+|a la\\s+)?' + VD + '\\s+(?:precedente?|d avant)$').test(hf)) return { do: 'press', move: 'up', pc: hpc };
+    if (new RegExp('^(?:like|liker|likes|laique|aime|mets (?:un )?(?:like|coeur|j aime)|mets un (?:like|coeur|j aime))(?:\\s+(?:a|sur))?(?:\\s+(?:ce|cette|le|la|l|cet))?(?:\\s+' + VD + ')?(?:\\s+la)?$').test(hf)) return { do: 'press', move: 'like', pc: hpc };
+    if (/^(?:abonne (?:toi|moi)|suis (?:le|la|cette personne|ce compte|ce mec|cette fille)|follow)(?:\s+(?:a|au|la|le|lui|elle|ce|cette|compte|personne|chaine))*$/.test(hf)) return { do: 'press', move: 'follow', pc: hpc };
+    if (/^(?:ouvre|affiche|montre|lis|va dans|va sur)\s+(?:moi\s+)?les\s+commentaires$/.test(hf)) return { do: 'press', move: 'comments', pc: hpc };
+    if (new RegExp('^(?:enregistre|garde|mets)\\s+(?:ce|cette|la|le)\\s+' + VD + '(?:\\s+(?:en|dans mes|dans les)\\s+favoris)?$').test(hf)) return { do: 'press', move: 'fav', pc: hpc };
+    if (new RegExp('^(?:(?:mets|met)\\s+)?(?:ce|cette|la|le)?\\s*' + VD + '\\s+(?:en\\s+)?(?:pause|lecture)$|^(?:pause|reprends)\\s+(?:la\\s+|le\\s+)' + VD + '$').test(hf)) return { do: 'press', move: 'play', pc: hpc };
+    if (/^(?:fais|prends|fait)\s+(?:moi\s+)?(?:une\s+)?(?:capture(?: d ecran)?|screen|screenshot)$/.test(hf)) return { do: 'press', move: 'shot', pc: hpc };
+    if (/^(?:verrouille|eteins)\s+(?:mon |le |l )?(?:telephone|ecran|ecran du telephone)$/.test(f) || (tel && /^verrouille$/.test(f))) return { do: 'press', move: 'lock', pc: false };
+    if (/^(?:montre|affiche|ouvre)\s+(?:moi\s+)?(?:mes|les)\s+(?:applis|applications)\s+ouvertes$/.test(hf)) return { do: 'press', move: 'recents', pc: hpc };
+    if (/^(?:deverrouille|debloque)\s+(?:mon |le )?(?:telephone|ecran)$|^(?:fais|mets|tape|entre)\s+(?:mon |le )code/.test(f)) return { do: 'say', text: "Je ne tape pas ton code : n'importe qui pourrait ouvrir ton téléphone en me parlant. Utilise le déverrouillage prolongé d'Android, et tes SMS partent même écran verrouillé." };
     if ((m = /^(?:appuie|appuyer|appuies|clique|cliquer|tape|touche|presse)\s+(?:sur\s+)?(?:le\s+|la\s+|l\s+)?(?:(?:bouton|touche|icone)\s+)?(?:(?:de|du|d)\s+)?(.+)$/.exec(hf))) return { do: 'press', q: clean(ht.slice(hf.length - m[1].length)), pc: hpc };
     if (/^(?:descends|descendre|defile|fais defiler|scrolle?|va plus bas|plus bas)(?:\s+(?:la page|l ecran|vers le bas|en bas|un peu))*$/.test(hf)) return { do: 'press', move: 'down', pc: hpc };
     if (/^(?:remonte|monte la page|va plus haut|plus haut|defile vers le haut)(?:\s+(?:la page|l ecran|un peu))*$/.test(hf)) return { do: 'press', move: 'up', pc: hpc };

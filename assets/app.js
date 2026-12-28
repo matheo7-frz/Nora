@@ -118,7 +118,7 @@ function handle(text, again) {
     case 'time': return say('Il est ' + now.getHours() + ' heure' + (now.getHours() > 1 ? 's' : '') + (now.getMinutes() ? ' ' + now.getMinutes() : '') + '.');
     case 'date': return say('On est le ' + now.toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '.');
     case 'help': return say("Je mets ta musique SoundCloud, " + (MSG ? "je lis tes messages et j'y réponds, " : '') + "j'allume ton PC, je mets un réveil ou un minuteur, je donne l'heure, la date et la météo, j'ouvre tes applis, et je réponds à tes questions.");
-    case 'stop': resumeAfter = false; musicOn = false; clearTimeout(playT); N.scCmd('pause'); $('nora').textContent = "D'accord."; echo("D'accord."); return idle();
+    case 'stop': if (N.handsOk()) N.hands('halt', ''); if (N.linkPc()) N.linkSend(JSON.stringify({ t: 'halt' })); resumeAfter = false; musicOn = false; clearTimeout(playT); N.scCmd('pause'); $('nora').textContent = "D'accord."; echo("D'accord."); return idle();
     case 'resume': if (qi < 0) return say("Il n'y a pas de musique en pause."); resumeAfter = true; return idle();
     case 'next': case 'prev': if (qi < 0) return say("Il n'y a pas de musique en cours."); return playAt(qi + (i.do === 'next' ? 1 : -1));
     case 'nowplaying': return say(qi < 0 ? "Il n'y a pas de musique en cours." : "C'est " + queue[qi].title + ', de ' + queue[qi].artist + '.');
@@ -364,12 +364,18 @@ function sendIt(p, x, onWa) {
 function press(i) {
   if (i.q && /(^|\s)(payer|acheter|commander|virement|paiement|pay|buy)(\s|$)/.test(B.flat(i.q))) return say("Pour payer ou acheter, je te laisse appuyer toi-même.");
   if (i.q && /(supprim|efface|desinstall|reinitial|publi|bloqu|resili)/.test(B.flat(i.q)) && !i.sure) return question("J'appuie sur " + i.q + ' ? Dis oui ou non.', function (a) { if (!B.yes(a)) return say("D'accord, je n'appuie pas."); i.sure = true; press(i); });
-  if (i.pc) return pcDo('press', JSON.stringify({ q: i.q || '', move: i.move || '' }));
+  if (i.pc) return pcDo('press', JSON.stringify({ q: i.q || '', move: i.move || '', n: i.n || 0, wait: i.wait || 0 }));
   if (!N.handsOk()) return say("Il me faut mes mains. Installe-les depuis Nora sur ton PC, page Messages.");
   if (N.locked()) return say("Déverrouille d'abord ton téléphone.");
-  N.hands(i.move || 'press', i.q || '');
+  N.hands(i.move || 'press', i.move === 'swipe' ? (i.n || 1) + ',' + (i.wait || 0) : i.q || '');
 }
 function handed(d) {
+  if (d.t === 'halt') return;
+  var NAMES = { like: "C'est liké.", follow: "C'est fait, tu es abonné.", comments: 'Voilà les commentaires.', fav: "C'est dans tes favoris.", play: "C'est fait.", lock: '', shot: 'Capture faite.' };
+  if (d.t === 'swipe' && d.code === 1) { $('nora').textContent = 'Je défile. Dis stop pour arrêter.'; return idle(); }
+  if (d.code === 1 && d.t === 'lock') return idle();
+  if (d.code === 1 && NAMES[d.t]) return say(NAMES[d.t]);
+  if (d.code === 6) return say("C'était déjà fait.");
   if (d.t === 'whatsapp') return say(d.code === 1 ? "C'est envoyé." : d.code === 2 ? "Le message est écrit dans WhatsApp, mais je n'ai pas trouvé le bouton Envoyer." : "Mes mains ne sont pas activées. Le message est prêt dans WhatsApp.");
   say(d.code === 1 ? "C'est fait." : d.code === 2 ? (d.t === 'press' ? "Je ne vois pas ce bouton à l'écran." : "Je n'y arrive pas ici.") : d.code === 3 ? "Ici, je n'appuie pas : c'est un endroit sensible." : "Mes mains ne sont pas activées. Va dans Nora sur ton PC, page Messages.");
 }
@@ -408,7 +414,7 @@ function speaker(then) {
 }
 function ask(text) {
   history_.push({ role: 'user', text: text }); history_ = history_.slice(-11); while (history_[0].role !== 'user') history_.shift();
-  var sys = "Tu es Nora, l'assistante vocale personnelle de Matheo. Tu parles français, tu le tutoies, tu es chaleureuse et directe. Ta réponse est lue à voix haute : une ou deux phrases courtes, mots simples, sans liste, sans emoji, sans markdown. Si tu n'es pas sûre ou si l'info a pu changer récemment, dis-le. Tu peux agir sur le téléphone et le PC. Si l'utilisateur demande une action, même mal dite, réponds UNIQUEMENT par une balise [FAIRE: commande], ou plusieurs balises à la suite s'il y a plusieurs actions, avec ces commandes : cherche TITRE sur Netflix (ou YouTube, Prime Video, Disney plus, Twitch, Kick, TikTok, Spotify, Google, Amazon, Play Store) | cherche TITRE sur Netflix sur mon PC | emmène-moi à LIEU | lis mes messages | lis les messages de NOM | réponds à NOM que TEXTE | envoie un message à NOM que TEXTE | appelle NOM | ouvre APPLI | coupe l'appel Discord | coupe mon micro | décroche | refuse l'appel | appuie sur BOUTON | appuie sur BOUTON sur mon PC | fais un serveur Discord THEME qui s'appelle NOM | ouvre APPLI sur mon PC | ouvre le site NOM | ouvre le site NOM sur mon PC | ferme APPLI sur mon PC | allume mon PC | allume ma PlayStation | éteins mon PC | mets mon PC en veille | mode NOM (modes qui existent : " + modes().map(function (m) { return m.name; }).join(', ') + ") | monte le son de mon PC | mets RECHERCHE | mets mes likes | suivante | stop | volume à 50 | mets un minuteur de 10 minutes | rappelle-moi dans 10 minutes de TEXTE | mets un réveil à 7h30 | météo à VILLE | allume la lampe | éteins la lampe | ajoute TEXTE à ma liste | lis ma liste | niveau de batterie. N'invente jamais un nom ou un texte. Si l'action n'est pas dans cette liste, dis simplement que tu ne sais pas encore la faire. Ne prétends jamais avoir fait quelque chose. Si ce n'est pas une action, réponds normalement. On est le " + new Date().toLocaleString('fr-BE', { dateStyle: 'full', timeStyle: 'short' }) + '.';
+  var sys = "Tu es Nora, l'assistante vocale personnelle de Matheo. Tu parles français, tu le tutoies, tu es chaleureuse et directe. Ta réponse est lue à voix haute : une ou deux phrases courtes, mots simples, sans liste, sans emoji, sans markdown. Si tu n'es pas sûre ou si l'info a pu changer récemment, dis-le. Tu peux agir sur le téléphone et le PC. Si l'utilisateur demande une action, même mal dite, réponds UNIQUEMENT par une balise [FAIRE: commande], ou plusieurs balises à la suite s'il y a plusieurs actions, avec ces commandes : cherche TITRE sur Netflix (ou YouTube, Prime Video, Disney plus, Twitch, Kick, TikTok, Spotify, Google, Amazon, Play Store) | cherche TITRE sur Netflix sur mon PC | emmène-moi à LIEU | lis mes messages | lis les messages de NOM | réponds à NOM que TEXTE | envoie un message à NOM que TEXTE | appelle NOM | ouvre APPLI | coupe l'appel Discord | coupe mon micro | décroche | refuse l'appel | défile NOMBRE vidéos | vidéo précédente | like cette vidéo | abonne-toi | ouvre les commentaires | mets la vidéo en pause | fais une capture d'écran | appuie sur BOUTON | appuie sur BOUTON sur mon PC | fais un serveur Discord THEME qui s'appelle NOM | ouvre APPLI sur mon PC | ouvre le site NOM | ouvre le site NOM sur mon PC | ferme APPLI sur mon PC | allume mon PC | allume ma PlayStation | éteins mon PC | mets mon PC en veille | mode NOM (modes qui existent : " + modes().map(function (m) { return m.name; }).join(', ') + ") | monte le son de mon PC | mets RECHERCHE | mets mes likes | suivante | stop | volume à 50 | mets un minuteur de 10 minutes | rappelle-moi dans 10 minutes de TEXTE | mets un réveil à 7h30 | météo à VILLE | allume la lampe | éteins la lampe | ajoute TEXTE à ma liste | lis ma liste | niveau de batterie. N'invente jamais un nom ou un texte. Si l'action n'est pas dans cette liste, dis simplement que tu ne sais pas encore la faire. Ne prétends jamais avoir fait quelque chose. Si ce n'est pas une action, réponds normalement. On est le " + new Date().toLocaleString('fr-BE', { dateStyle: 'full', timeStyle: 'short' }) + '.';
   var sp = speaker(function () { if (musicOn || resumeAfter) idle(); else hear(true); });
   ai(history_, sys, function (r, e) {
     if (r) history_.push({ role: 'model', text: r }); else history_.pop();
@@ -473,28 +479,65 @@ function wizard(n) {
 // en haut : rien quand tout va bien, sinon l'étape qui manque
 // toujours visible : le PC est-il joignable ?
 function pcState() { var e = $('pcst'), on = !!N.linkPc(); e.hidden = !N.linkPaired(); e.className = on ? 'on' : ''; e.textContent = on ? 'PC relié' : N.ip() ? 'PC pas relié : ouvre Nora dessus' : 'PC pas relié : mets le wifi'; }
-setInterval(function () { if (front) pcState(); }, 3000);
-function top_() { pcState(); var i = STEPS.findIndex(function (s) { return !s.ok(); }), b = $('todo'); b.hidden = i < 0; if (i < 0 && !N.canBg()) { b.hidden = false; b.textContent = 'Autoriser à ouvrir les applis'; b.onclick = function () { N.askBg(); }; return; } if (i < 0 && !N.smsOk() && people().length && !b.dataset.sms) { b.hidden = false; b.textContent = 'Autoriser à envoyer les SMS'; b.onclick = function () { b.dataset.sms = 1; N.askSms(); }; return; } if (i >= 0) { b.textContent = ['Autoriser le micro', "Installer l'oreille", 'Relier le PC'][i]; b.onclick = function () { resumeAfter = false; wizard(i); }; } }
+setInterval(function () { if (front) { pcState(); chips(); } }, 3000);
+function top_() { pcState(); chips(); var i = STEPS.findIndex(function (s) { return !s.ok(); }), b = $('todo'); b.hidden = i < 0; if (i < 0 && !N.canBg()) { b.hidden = false; b.textContent = 'Autoriser à ouvrir les applis'; b.onclick = function () { N.askBg(); }; return; } if (i < 0 && !N.smsOk() && people().length && !b.dataset.sms) { b.hidden = false; b.textContent = 'Autoriser à envoyer les SMS'; b.onclick = function () { b.dataset.sms = 1; N.askSms(); }; return; } if (i >= 0) { b.textContent = ['Autoriser le micro', "Installer l'oreille", 'Relier le PC'][i]; b.onclick = function () { resumeAfter = false; wizard(i); }; } }
 
-// ---------- la boule ----------
-var cv = $('orb'), cx = cv.getContext('2d'), pts = [], COL = { off: [120, 105, 150], wake: [178, 105, 255], listen: [127, 224, 208], follow: [127, 224, 208], think: [150, 90, 255], speak: [236, 214, 255], music: [255, 96, 230] }, col = [178, 105, 255], amp = 0, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-for (var q = 0; q < 760; q++) { var yy = 1 - 2 * (q + .5) / 760, rr = Math.sqrt(1 - yy * yy), an = q * 2.399963; pts.push([Math.cos(an) * rr, yy, Math.sin(an) * rr]); }
+// ---------- la boule : du verre sombre, des lueurs qui coulent dedans et l'anneau de Nora autour ----------
+var cv = $('orb'), cx = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches, amp = 0, spin = 0, flow = 0, lastT = 0, waves = [], lastWave = 0;
+// pour chaque état : lueur principale, deuxième lueur, reflet
+var COL = { off: [[92, 78, 120], [60, 52, 84], [150, 138, 176]], wake: [[150, 80, 255], [226, 92, 214], [214, 184, 255]], listen: [[70, 214, 196], [110, 120, 255], [206, 255, 246]], follow: [[70, 214, 196], [110, 120, 255], [206, 255, 246]], think: [[120, 84, 255], [70, 160, 255], [206, 200, 255]], speak: [[196, 104, 255], [255, 130, 190], [255, 236, 250]], music: [[255, 70, 190], [140, 80, 255], [255, 206, 240]] };
+var col = COL.wake.map(function (c) { return c.slice(); }), stars = [];
+for (var q = 0; q < 26; q++) stars.push([Math.random(), Math.random(), .4 + Math.random(), Math.random() * 6]);
+function rgba(c, a) { return 'rgba(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ',' + Math.max(0, Math.min(1, a)) + ')'; }
 function size() { var d = Math.min(2, devicePixelRatio || 1), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientHeight * d); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } }
-function draw(ms) {
-  size(); var W = cv.width, H = cv.height, R = Math.min(W, H) * .37, t = ms / 1000, c = COL[mode] || COL.off, k, i;
-  for (i = 0; i < 3; i++) col[i] += (c[i] - col[i]) * .12;
-  var goal = mode === 'listen' || mode === 'follow' ? .25 + level : mode === 'speak' ? .45 + .35 * Math.sin(t * 9) * Math.sin(t * 3.7) : mode === 'music' ? .5 + .5 * Math.pow(Math.abs(Math.sin(t * Math.PI * 1.25)), 6) : mode === 'think' ? .4 : mode === 'wake' ? .12 + .06 * Math.sin(t * 1.4) : .04;
-  if (still) goal = Math.min(goal, .3); amp += (goal - amp) * .2;
-  cx.clearRect(0, 0, W, H); var X = W / 2, Y = H / 2, rgb = col.map(Math.round).join(',');
-  var g = cx.createRadialGradient(X, Y, R * .7, X, Y, R * 1.36); g.addColorStop(0, 'rgba(' + rgb + ',' + (.1 + amp * .3) + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)'); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
-  g = cx.createRadialGradient(X - R * .35, Y - R * .45, R * .1, X, Y, R * 1.05); g.addColorStop(0, '#352c45'); g.addColorStop(.55, '#171220'); g.addColorStop(1, '#08060c'); cx.fillStyle = g; cx.beginPath(); cx.arc(X, Y, R, 0, 7); cx.fill();
-  var a = still ? 0 : t * (mode === 'think' ? 1.1 : .16), ca = Math.cos(a), sa = Math.sin(a); cx.fillStyle = 'rgb(' + rgb + ')';
-  for (i = 0; i < pts.length; i++) {
-    var p = pts[i], x = p[0] * ca + p[2] * sa, z = p[2] * ca - p[0] * sa; if (z < .04) continue;
-    var wv = Math.sin(p[1] * 7 - t * (mode === 'think' ? 7 : 4)) * .5 + .5, b = (.16 + amp * 1.1 * wv) * (.35 + .65 * z);
-    cx.globalAlpha = Math.min(1, b); k = R * (.013 + .012 * amp * wv) * (.5 + .5 * z); cx.beginPath(); cx.arc(X + x * R * .94, Y - p[1] * R * .94, k, 0, 7); cx.fill();
+function glow(x, y, r, c, a) { var g = cx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(c, a)); g.addColorStop(.45, rgba(c, a * .42)); g.addColorStop(1, rgba(c, 0)); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill(); }
+// moitié de l'anneau : l'arrière passe derrière la boule, l'avant devant
+function ring(X, Y, R, from, bright) {
+  var rx = R * 1.34, ry = R * .34, n = 64, i, u, p, near;
+  cx.save(); cx.translate(X, Y); cx.rotate(-.36); cx.lineCap = 'butt';
+  for (i = 0; i < n; i++) {
+    u = from + Math.PI * i / n; p = ((u - spin) % 6.2832 + 6.2832) % 6.2832; near = Math.pow(1 - p / 6.2832, 3); // la traîne de la comète
+    cx.strokeStyle = rgba(near > .5 ? col[2] : col[1], bright * (.22 + .78 * near)); cx.lineWidth = R * (.012 + .022 * near) * (from ? .75 : 1);
+    cx.beginPath(); cx.ellipse(0, 0, rx, ry, 0, u, u + Math.PI / n + .002); cx.stroke();
   }
-  cx.globalAlpha = 1;
+  p = (spin % 6.2832 + 6.2832) % 6.2832; if (from ? p >= Math.PI : p < Math.PI) glow(Math.cos(spin) * rx, Math.sin(spin) * ry, R * .15, col[2], from ? .55 : 1);
+  cx.restore();
+}
+function draw(ms) {
+  size(); var W = cv.width, H = cv.height, R0 = Math.min(W * .34, H * .37), t = ms / 1000, dt = Math.min(.1, t - lastT), c = COL[mode] || COL.off, i, k, hear_ = mode === 'listen' || mode === 'follow', beat = Math.pow(Math.abs(Math.sin(t * Math.PI * 1.25)), 6);
+  lastT = t; for (i = 0; i < 3; i++) for (k = 0; k < 3; k++) col[i][k] += (c[i][k] - col[i][k]) * .1;
+  var goal = hear_ ? .22 + level * .9 : mode === 'speak' ? .5 + .4 * Math.sin(t * 9) * Math.sin(t * 3.7) : mode === 'music' ? .35 + .6 * beat : mode === 'think' ? .45 : mode === 'wake' ? .2 + .07 * Math.sin(t * 1.4) : .05;
+  if (still) goal = Math.min(goal, .3); amp += (goal - amp) * (goal > amp ? .35 : .14);
+  var speed = still ? 0 : mode === 'think' ? 4.2 : mode === 'off' ? .15 : .7 + amp * 1.2; spin += dt * speed; flow += dt * (still ? 0 : .35 + amp * 1.5 + (mode === 'think' ? .9 : 0));
+  var R = R0 * (1 + amp * .055), X = W / 2, Y = H / 2; cx.clearRect(0, 0, W, H);
+  for (i = 0; i < stars.length; i++) { k = stars[i]; cx.fillStyle = rgba(col[2], (.1 + .22 * Math.pow(Math.sin(t * .6 * k[2] + k[3]), 2)) * (mode === 'off' ? .4 : 1)); cx.fillRect(k[0] * W, k[1] * H, k[2] * 2, k[2] * 2); }
+  glow(X, Y, Math.min(R * 1.75, W / 2, H / 2), col[0], .2 + amp * .38);
+  // des ondes partent de la boule quand tu parles, quand Nora parle et sur la musique
+  if (!still && (hear_ ? level > .28 : mode === 'speak' || mode === 'music') && t - lastWave > (mode === 'music' ? .8 : .42) && waves.length < 5) { waves.push(0); lastWave = t; }
+  for (i = waves.length - 1; i >= 0; i--) { waves[i] += dt * .75; if (waves[i] >= 1) { waves.splice(i, 1); continue; } cx.strokeStyle = rgba(col[0], .5 * Math.pow(1 - waves[i], 2)); cx.lineWidth = R * .02 * (1 - waves[i]) + 1; cx.beginPath(); cx.arc(X, Y, R * (1 + waves[i] * .62), 0, 7); cx.stroke(); }
+  ring(X, Y, R, Math.PI, .45 + amp * .3);
+  // le verre et ce qui coule dedans
+  cx.save(); cx.beginPath(); cx.arc(X, Y, R, 0, 7); cx.clip();
+  var g = cx.createRadialGradient(X, Y + R * .2, R * .1, X, Y, R); g.addColorStop(0, '#120a20'); g.addColorStop(1, '#05030a'); cx.fillStyle = g; cx.fillRect(X - R, Y - R, R * 2, R * 2);
+  cx.globalCompositeOperation = 'lighter';
+  for (i = 0; i < 5; i++) { var a1 = flow * (.5 + i * .05) + i * 1.2566, d1 = R * (.34 + .16 * Math.sin(flow * .9 + i * 2.1)); glow(X + Math.cos(a1) * d1, Y + Math.sin(a1 * 1.13) * d1 * .85, R * (.62 + .2 * Math.sin(flow + i) + amp * .22), col[i % 2], .3 + amp * .34); }
+  // trois rubans de lumière, qui suivent ta voix
+  for (i = 0; i < 3; i++) {
+    cx.beginPath(); for (k = 0; k <= 36; k++) { var x = k / 18 - 1, env = 1 - x * x, y = Math.sin(x * (3.1 + i * .9) + flow * (2.6 + i * .5) + i * 2) * env * (.07 + amp * .42) + Math.sin(x * 9 - flow * 5 + i) * env * amp * .1 + (i - 1) * .05 * env; k ? cx.lineTo(X + x * R, Y + y * R) : cx.moveTo(X + x * R, Y + y * R); }
+    cx.strokeStyle = rgba(col[i === 1 ? 2 : i ? 1 : 0], .16 + amp * .2); cx.lineWidth = R * .075; cx.stroke(); cx.strokeStyle = rgba(col[2], .35 + amp * .6); cx.lineWidth = Math.max(1.2, R * .013); cx.stroke();
+  }
+  cx.globalCompositeOperation = 'source-over';
+  g = cx.createRadialGradient(X, Y, R * .62, X, Y, R); g.addColorStop(0, 'rgba(3,1,8,0)'); g.addColorStop(.8, 'rgba(3,1,8,.5)'); g.addColorStop(1, rgba(col[0], .62)); cx.fillStyle = g; cx.fillRect(X - R, Y - R, R * 2, R * 2);
+  cx.save(); cx.translate(X - R * .3, Y - R * .62); cx.rotate(-.42); cx.scale(1, .42); glow(0, 0, R * .42, [255, 255, 255], .34); cx.restore();
+  cx.restore();
+  cx.strokeStyle = rgba(col[2], .3 + amp * .45); cx.lineWidth = Math.max(1, R * .008); cx.beginPath(); cx.arc(X, Y, R, 0, 7); cx.stroke();
+  ring(X, Y, R, 0, .8 + amp * .2);
+}
+// ---------- raccourcis sous la boule ----------
+function chips() {
+  var l = ['Quelle heure est-il', 'Mets mes likes']; if (N.linkPaired()) l = [N.linkPc() ? 'Mets-moi en mode travail' : 'Allume mon PC'].concat(get('ps') ? ['Allume ma PlayStation'] : [], l); if (MSG) l.push('Lis mes messages'); l.push('Quel temps fait-il', 'Allume la lampe');
+  var b = $('chips'), key = l.join('|'); if (b.dataset.k === key) return; b.dataset.k = key; b.textContent = '';
+  l.forEach(function (x) { var c = el('button', 'chip', x.replace(/^Mets-moi en m/, 'M')); c.onclick = function () { order(x); }; b.append(c); });
 }
 var lastF = 0; (function loop(ms) { requestAnimationFrame(loop); if (!front || sheet() || ms - lastF < 32) return; lastF = ms || 0; draw(ms || 0); })(0);
 

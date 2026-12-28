@@ -131,6 +131,7 @@ def got(d):
         if not cfg.get("todo"): cfg["set"] = {k: v for k, v in d["v"].items() if isinstance(v, str)}; save()
         cfg["voices"] = d.get("voices") or []; ev.put(("mod", (d.get("module"), d.get("bg")))); ev.put(("fill", d.get("todo") or []))
     elif d.get("t") == "saved": cfg.pop("todo", None); save(); ev.put(("note", "C'est envoyé sur ton téléphone."))
+    elif d.get("t") == "halt": turn[0] += 1
     elif d.get("t") == "cmd": ev.put(("cmd", d))
     elif d.get("t") == "miss": ev.put(("miss", str(d.get("name", ""))[:60]))
     elif d.get("t") == "said": ev.put(("said", str(d.get("text", ""))))
@@ -285,13 +286,46 @@ def fits(want, have):
 NOPAY = r"\b(payer|paye|paiement|acheter|achat|commander|virement|virer|pay|buy|purchase|mot de passe|password)\b"
 NOWIN = r"\b(banque|bank|belfius|bnp|ing|kbc|cbc|argenta|crelan|beobank|revolut|paypal|payconiq|itsme|bitwarden|1password|keepass|paiement|checkout|controle de compte|securite windows)\b"
 KEYS = {"entree": 0x0D, "enter": 0x0D, "echap": 0x1B, "echappe": 0x1B, "espace": 0x20, "tab": 0x09, "tabulation": 0x09, "haut": 0x26, "bas": 0x28, "gauche": 0x25, "droite": 0x27, "f5": 0x74, "f11": 0x7A}
+turn = [0]
+KNOW = {"like": (r"(j aime|aimer|like|mettre un j aime)( .*)?|.*j aime cette video.*|like this video.*", r"(je n aime (pas|plus)|dislike|unlike|ne plus aimer|retirer|annuler).*"),
+        "follow": (r"(suivre|s abonner|follow|subscribe)( .{1,60})?", r"(abonne|abonnee|suivi|following|subscribed|se desabonner|unfollow)( .*)?"),
+        "comments": (r"(commentaires?|commenter|comments?|voir les commentaires|lire ou ajouter des commentaires)( [0-9].*)?|(lire ou ajouter|read or add).*comment.*", r"$^"),
+        "fav": (r"(enregistrer|ajouter aux favoris|favoris|save|add to favorites)( .*)?", r"(retirer des favoris|supprimer des favoris|enregistre|saved)( .*)?")}
 def press(a):
     try: d = json.loads(a); q, mv = str(d.get("q") or "")[:80], str(d.get("move") or "")
     except (ValueError, AttributeError): return "Je n'ai pas compris."
     u = ctypes.windll.user32; u.GetForegroundWindow.restype = ctypes.c_void_p; w = u.GetForegroundWindow()
     b = ctypes.create_unicode_buffer(300); u.GetWindowTextW(ctypes.c_void_p(w), b, 300)
     if not w: return "Je ne vois pas de fenêtre ouverte."
+    if mv == "halt": turn[0] += 1; return "D'accord."
     if re.search(NOWIN, words(b.value)) or re.search(NOPAY, words(q)): return "Ici, je n'appuie pas : c'est un endroit sensible."
+    ti = words(b.value); reel = bool(re.search(r"tiktok|shorts|reels|instagram", ti))
+    if mv == "swipe":
+        try: k, wt = max(1, min(50, int(d.get("n") or 1))), max(0, min(60, int(d.get("wait") or 0)))
+        except (ValueError, TypeError): k, wt = 1, 0
+        turn[0] += 1; my = turn[0]
+        def go():
+            for i in range(k):
+                if i: time.sleep(wt or 1.4)
+                if turn[0] != my or u.GetForegroundWindow() != w: return   # stop, ou tu as changé de fenêtre
+                key(0x28 if reel else 0x22)
+        threading.Thread(target=go, daemon=True).start(); return "Je défile sur ton PC." if k > 1 else "C'est fait."
+    if mv == "up" and reel: key(0x26); return "C'est fait."
+    if mv == "shot": chord(0x5B, 0x2C); return "Capture faite. Elle est dans Images, Captures d'écran."
+    if mv == "recents": chord(0x5B, 0x09); return "C'est fait."
+    if mv == "play": key(0x20 if reel else 0x4B if "youtube" in ti else 0xB3); return "C'est fait."
+    if mv in KNOW:
+        no = []
+        def rate(n, kind):
+            x = words(n)
+            if len(x) > 120: return 0
+            if re.fullmatch(KNOW[mv][1], x): no.append(1); return 0
+            return (3 if kind == 50000 else 1) if re.fullmatch(KNOW[mv][0], x) else 0
+        t = tap(w, rate, "")
+        if t.startswith("J'ai appuyé"): return {"like": "C'est liké.", "follow": "C'est fait, tu es abonné."}.get(mv, "C'est fait.")
+        if no: return "C'était déjà fait."
+        if mv == "like" and "tiktok" in ti: key(0x4C); return "C'est liké."
+        return t or "Je ne trouve pas ce bouton dans la fenêtre ouverte."
     if mv in ("up", "down"): key(0x21 if mv == "up" else 0x22); return "C'est fait."
     if mv == "back": u.keybd_event(0x12, 0, 0, 0); key(0x25); u.keybd_event(0x12, 0, 2, 0); return "C'est fait."
     if mv == "home": u.keybd_event(0x5B, 0, 0, 0); key(0x44); u.keybd_event(0x5B, 0, 2, 0); return "C'est fait."
