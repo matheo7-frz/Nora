@@ -17,6 +17,24 @@
   var NUM = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, septante: 70, nonante: 90, cent: 100, demi: .5, midi: 12, minuit: 0 };
   function num(x) { if (x == null) return NaN; x = String(x).trim().replace(',', '.'); return x in NUM ? NUM[x] : parseFloat(x); }
   var N = '(\\d+(?:[.,]\\d+)?|' + Object.keys(NUM).join('|') + ')';
+  function nice(x) { return String(Math.round(x * 100) / 100).replace('.', ','); }
+  var UN = [['kilometres?|km', 'miles?|mile', .621371, 'kilomètres', 'miles'], ['kilos?|kilogrammes?|kg', 'livres?|pounds?|lbs?', 2.20462, 'kilos', 'livres'], ['centimetres?|cm', 'pouces?|inch(?:es)?', .393701, 'centimètres', 'pouces'], ['metres?|m', 'pieds?', 3.28084, 'mètres', 'pieds'], ['litres?|l', 'gallons?', .264172, 'litres', 'gallons'], ['heures?', 'minutes?', 60, 'heures', 'minutes'], ['minutes?', 'secondes?', 60, 'minutes', 'secondes'], ['jours?', 'heures?', 24, 'jours', 'heures'], ['kilometres?|km', 'metres?|m', 1000, 'kilomètres', 'mètres'], ['metres?|m', 'centimetres?|cm', 100, 'mètres', 'centimètres'], ['litres?|l', 'centilitres?|cl', 100, 'litres', 'centilitres'], ['kilos?|kg', 'grammes?|g', 1000, 'kilos', 'grammes']];
+  function conv(f) {
+    if (/^(?:mets|rappelle|reveille|dans|minuteur|timer|lance|eteins)/.test(f)) return ''; var m, i, u;
+    if ((m = new RegExp(N + '\\s*(?:degres?\\s+)?(celsius|fahrenheit)').exec(f)) && /^(?:converti|combien|c est combien|ca fait combien|\d)/.test(f)) { var v = num(m[1]); return m[2] === 'celsius' ? nice(v) + ' degrés Celsius font ' + nice(v * 9 / 5 + 32) + ' Fahrenheit.' : nice(v) + ' degrés Fahrenheit font ' + nice((v - 32) * 5 / 9) + ' Celsius.'; }
+    if (!/^(?:converti|combien|c est combien|ca fait combien)/.test(f)) return '';
+    for (i = 0; i < UN.length; i++) { u = UN[i];
+      for (var r = 0; r < 2; r++) { var A = r ? u[1] : u[0], Z = r ? u[0] : u[1], k = r ? 1 / u[2] : u[2], a = r ? u[4] : u[3], z = r ? u[3] : u[4];
+        if ((m = new RegExp('^converti\\w*\\s+' + N + '\\s*(?:' + A + ')\\s+en\\s+(?:' + Z + ')$').exec(f)) || (m = new RegExp('^(?:c est |ca fait )?combien (?:de|d)\\s+(?:' + Z + ')\\s+(?:font|fait|dans|pour|ca fait)\\s+' + N + '\\s*(?:' + A + ')$').exec(f)) || (m = new RegExp('^(?:combien (?:font|fait|ca fait)|c est combien|ca fait combien)\\s+' + N + '\\s*(?:' + A + ')\\s+en\\s+(?:' + Z + ')$').exec(f))) return nice(num(m[1])) + ' ' + a + ' font ' + nice(num(m[1]) * k) + ' ' + z + '.'; } }
+    return '';
+  }
+  var ZONES = { 'new york': 'America/New_York', 'los angeles': 'America/Los_Angeles', 'miami': 'America/New_York', 'montreal': 'America/Toronto', 'quebec': 'America/Toronto', 'londres': 'Europe/London', 'angleterre': 'Europe/London', 'tokyo': 'Asia/Tokyo', 'japon': 'Asia/Tokyo', 'pekin': 'Asia/Shanghai', 'chine': 'Asia/Shanghai', 'dubai': 'Asia/Dubai', 'moscou': 'Europe/Moscow', 'russie': 'Europe/Moscow', 'sydney': 'Australia/Sydney', 'australie': 'Australia/Sydney', 'coree': 'Asia/Seoul', 'seoul': 'Asia/Seoul', 'thailande': 'Asia/Bangkok', 'bangkok': 'Asia/Bangkok', 'maroc': 'Africa/Casablanca', 'algerie': 'Africa/Algiers', 'tunisie': 'Africa/Tunis', 'turquie': 'Europe/Istanbul', 'istanbul': 'Europe/Istanbul', 'bresil': 'America/Sao_Paulo', 'rio': 'America/Sao_Paulo', 'chicago': 'America/Chicago', 'las vegas': 'America/Los_Angeles', 'paris': 'Europe/Paris', 'france': 'Europe/Paris', 'espagne': 'Europe/Madrid', 'portugal': 'Europe/Lisbon', 'inde': 'Asia/Kolkata', 'congo': 'Africa/Kinshasa', 'kinshasa': 'Africa/Kinshasa', 'texas': 'America/Chicago', 'canada': 'America/Toronto' };
+  var MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
+  function whenIs(f) {
+    var D = [[/\bnoel\b/, 25, 12, 'Noël'], [/nouvel an|jour de l an|nouvelle annee/, 1, 1, "le jour de l'an"], [/saint valentin/, 14, 2, 'la Saint-Valentin'], [/halloween/, 31, 10, 'Halloween'], [/fete nationale/, 21, 7, 'la fête nationale belge'], [/saint nicolas/, 6, 12, 'la Saint-Nicolas'], [/poisson d avril/, 1, 4, "le premier avril"]];
+    for (var i = 0; i < D.length; i++) if (D[i][0].test(f)) return D[i].slice(1);
+    var m = new RegExp('(?:^|\\s)(\\d{1,2}|premier)\\s+(' + MOIS.join('|') + ')').exec(f); return m ? [m[1] === 'premier' ? 1 : +m[1], MOIS.indexOf(m[2]) + 1, 'le ' + m[1] + ' ' + m[2].replace('fevrier', 'février').replace('aout', 'août').replace('decembre', 'décembre')] : null;
+  }
   function duration(f) {
     var s = 0, ok = false, re = new RegExp('(?:^|\\s)' + N + '\\s*(heures?|h|minutes?|min|secondes?|sec|s)(?=$|[\\s,.])(\\s+et\\s+demie?)?', 'g'), m;
     if (/demi heure/.test(f)) return 1800; if (/quart d heure/.test(f)) return 900;
@@ -39,7 +57,7 @@
     m = /^(?:(?:est ce que|dis(?!\s+(?:a|moi)\s)|bon|alors|euh|stp|s il te plait)[\s,]+)*(?:(?:tu peux|peux tu|tu veux bien|je veux que tu|je voudrais que tu|il faut que tu|vas y)\s+)?(?:(?:me|nous|m|dis\s+moi)\s+(?=mettre|dire|lire|donner|lancer|jouer))?/.exec(f);
     if (m && m[0].length < t.length) { t = t.slice(m[0].length); f = f.slice(m[0].length); }
     m = /[\s,]+(?:s il te plait|stp|merci)$/.exec(f); if (m) { t = t.slice(0, m.index); f = f.slice(0, m.index); }
-    m = /^(?:je (?:veux|voudrais)|j aimerais|j ai envie (?:d|de)|on va|il faut)\s+(?:aller (?:sur|dans)|ouvrir|lancer|demarrer)\s+/.exec(f); if (m) { t = 'ouvre ' + t.slice(m[0].length); f = 'ouvre ' + f.slice(m[0].length); }
+    m = /^(?:je (?:veux|voudrais)|j aimerais|j ai envie (?:d|de)|on va|il faut)\s+(?:aller (?:sur|dans)|ouvrir|lancer|demarrer|jouer (?:a|au|aux))\s+/.exec(f); if (m) { t = 'ouvre ' + t.slice(m[0].length); f = 'ouvre ' + f.slice(m[0].length); }
     f = f.replace(/^mettre /, 'mets   ').replace(/^lancer /, 'lance  ').replace(/^jouer /, 'joue  ').replace(/^allumer /, 'allume  ').replace(/^eteindre /, 'eteins   ').replace(/^repondre /, 'reponds  ').replace(/^ouvrir /, 'ouvre  ').replace(/^lire /, 'lis  ').replace(/^ajouter /, 'ajoute  ');
     function has(r) { m = r.exec(f); return !!m; }
     var onTel = /\s+(?:sur|depuis|dans)\s+(?:mon\s+|le\s+)?(?:telephone|tel|portable|gsm)$/.exec(f), tel = !!onTel; if (tel) { t = t.slice(0, onTel.index); f = f.slice(0, onTel.index); }
@@ -51,8 +69,75 @@
     if ((m = /^((?:ouvre|lance|mets|demarre|allume|ferme)\s+.+?\s+(?:sur|depuis|dans)\s+(?:mon\s+|le\s+|l\s+)?(?:pc|p c|ordi|ordinateur))\s+(?:mais\s+|et\s+|qui\s+(?:est|soit)\s+|en\s+|tout\s+|toute\s+)*(vide|vierge|nouveau|nouvelle|neuf|blanc|propre|maintenant|tout de suite|de suite|vite|direct|directement|la|hein|quoi|la maintenant|si tu peux|pour moi)$/.exec(f))) { fresh = /vide|vierge|nouve|neuf|blanc|propre/.test(m[2]); t = t.slice(0, m[1].length); f = f.slice(0, m[1].length); }
     if (/^(?:ouvre|lance|mets|demarre|allume)\s/.test(f) && (m = /\s+(vide|vierge)(?=\s|$)/.exec(f))) { fresh = true; t = t.slice(0, m.index) + t.slice(m.index + m[0].length); f = f.slice(0, m.index) + f.slice(m.index + m[0].length); }
     // « ouvre un bloc-notes », « ouvre-moi une nouvelle calculatrice » : on enlève l'article
-    if ((m = /^((?:ouvre|lance|demarre)\s+)((?:moi\s+|nous\s+)?(?:un|une|mon|ma)\s+(?:(nouveau|nouvel|nouvelle)\s+)?)(?!onglet|dossier|fichiers?\b|site|mode)/.exec(f))) { if (m[3]) fresh = true; t = t.slice(0, m[1].length) + t.slice(m[0].length); f = f.slice(0, m[1].length) + f.slice(m[0].length); }
+    if ((m = /^((?:ouvre|lance|demarre)\s+)((?:moi\s+|nous\s+)?(?:un|une|mon|ma)\s+(?:(nouveau|nouvel|nouvelle)\s+)?)(?!des?$|onglet|dossier|fichiers?\b|site|mode)/.exec(f))) { if (m[3]) fresh = true; t = t.slice(0, m[1].length) + t.slice(m[0].length); f = f.slice(0, m[1].length) + f.slice(m[0].length); }
     if (fresh && (m = /^(?:ouvre|lance|mets|demarre|allume)\s+(?:moi\s+)?(?:le\s+)?bloc\s*notes?(?:\s+(?:sur|depuis|dans)\s+(?:mon\s+|le\s+|l\s+)?(?:pc|p c|ordi|ordinateur))?$/.exec(f))) return { do: 'pccmd', c: 'sys', a: JSON.stringify({ k: 'newnote', v: '' }), k: 'newnote' };
+    if ((m = /^(?:(?:bonjour|bonsoir|salut|coucou|hello|merci|ok|okay|d accord|alors|bon|bah|ben|euh|et|donc|maintenant|vas y|allez)\s+)+(?=(?:ouvre|lance|mets|met|allume|eteins|ferme|cherche|envoie|appelle|lis|baisse|monte|coupe|joue|va|rappelle|reveille|ajoute|note|dis|fais|prends|scanne|verrouille|redemarre|vide|arrete|stop)(?:\s|$))/.exec(f))) { t = t.slice(m[0].length); f = f.slice(m[0].length); }
+    // ---------- façons de parler de tous les jours (examen du 28 décembre) ----------
+    var Q = function (r) { return new RegExp('^(?:' + r + ')$').test(f); }, SY = function (x) { return { do: 'say', text: x }; }, PCW = '(?:mon |le |l |ce )?(?:pc|p c|ordi|ordinateur)', ph;
+    if (Q('(?:non )?(?:annule|laisse tomber|laisse|oublie|non rien|rien|c est bon|c est pas grave|tant pis)')) return { do: 'never' };
+    if (Q('(?:merci|je te remercie)(?: beaucoup| bien| nora| t es la meilleure| c est gentil)*')) return SY("Avec plaisir !");
+    if (Q('(?:bonjour|salut|coucou|hello|yo|bonsoir)(?: nora)?(?: ca va)?')) return { do: 'hi' };
+    if (Q('(?:nora )?(?:comment )?(?:ca va|tu vas bien|comment vas tu|la forme)(?: nora)?(?: et toi)?')) return SY("Ça va super, merci ! Et toi ?");
+    if (Q('(?:bonne nuit|je vais (?:dormir|me coucher|au lit)|dodo)(?: nora)?')) return { do: 'night' };
+    if (Q('(?:je (?:pars|m en vais|sors|dois y aller)|au revoir|a plus|a plus tard|a demain|bye|ciao|salut a plus)(?: nora)?')) return SY('À plus tard !');
+    if (Q('(?:qui (?:est ce qui )?t a (?:creee?|faite?|fabriquee?|inventee?)|qui est ton createur|t es a qui)')) return SY("C'est math 02 35 qui m'a faite.");
+    if (Q('(?:repete|redis|tu peux repeter|quoi|hein|pardon|comment)(?: (?:ca|moi ca|le|s il te plait|ce que tu as dit|ce que tu viens de dire|la phrase))?')) return { do: 'repeat' };
+    if (Q('(?:quelle version (?:de nora|es tu|tu es|as tu)|c est quoi ta version|ta version|tu es en quelle version|version)')) return { do: 'version' };
+    if (Q('(?:mets toi|mets nora|met toi|fais ta|fais la|cherche une|installe la|verifie les?|il y a une) ?(?:a jour|mises? a jour)(?: nora| de nora)?|mets? a jour nora')) return { do: 'update' };
+    if (Q('lance (?:moi )?(?:un|le|les|deux) des?|lance (?:un|le) de a jouer|jette un de')) return { do: 'dice' };
+    if ((ph = /(?:un )?(?:chiffre|nombre)(?: au hasard)? entre (\d+) et (\d+)/.exec(f))) return { do: 'random', a: +ph[1], b: +ph[2] };
+    if (Q('je m ennuie|je sais pas quoi faire|j ai rien a faire')) return { do: 'bored' };
+    if (Q('play|lecture|remets? (?:la )?(?:musique|lecture)|relance la musique|continue la musique')) return { do: 'resume' };
+    if (Q('(?:mets |met )?(?:la |le )?(?:musique|son|volume)? ?(?:un peu )?plus (?:fort|haut)')) return { do: 'volume', by: 15 };
+    if (Q('(?:mets |met )?(?:la |le )?(?:musique|son|volume)? ?(?:un peu )?(?:moins fort|plus bas|plus doucement)')) return { do: 'volume', by: -15 };
+    if (Q('(?:mets|met|passe) (?:mon |le )?(?:telephone |tel |portable )?(?:en |sur )?(?:mode )?(?:silencieux|silence|muet)')) return { do: 'phone', k: 'vibrate' };
+    if (Q('prends? (?:moi )?un selfie|fais un selfie')) return { do: 'phone', k: 'camera' };
+    if (Q('(?:qui (?:est ce qui )?m a (?:appele|telephone)|(?:j ai|ai je) (?:rate|manque|loupe) (?:un appel|des appels|quelqu un)|(?:mes |les )?(?:appels manques|derniers appels)|montre (?:moi )?(?:mes |les )(?:derniers )?appels)')) return { do: 'phone', k: 'calls' };
+    if (Q('(?:quel est|c est quoi) mon numero(?: de (?:telephone|gsm|tel))?')) return SY("Je n'ai pas le droit de le lire. Tu peux le voir dans Paramètres, À propos du téléphone.");
+    if (/\b(sur|a) la (tele|television|tv)$/.test(f)) return SY("Je ne sais pas encore commander ta télé.");
+    if (Q('eteins tout|coupe tout|arrete tout')) return { do: 'alloff' };
+    // PC
+    if (Q('(?:redemarre|reboot|relance|reinitialise) ' + PCW)) return { do: 'pccmd', c: 'restart' };
+    if ((ph = new RegExp('^(?:mets|regle|monte|baisse|augmente|diminue)\\s+(?:le\\s+)?(?:son|volume)\\s+(?:du|de)\\s+' + PCW + '\\s+(?:a|sur)\\s+' + N + '(?:\\s*(?:%|pour cent|pourcent))?$').exec(f))) return { do: 'pccmd', c: 'sys', a: JSON.stringify({ k: 'volume', v: String(Math.max(0, Math.min(100, Math.round(num(ph[1]))))) }), k: 'volume' };
+    if (Q('(?:fais|prends?) (?:moi )?(?:une? )?(?:capture(?: d ecran)?|screen|screenshot) (?:sur|de|du|d) ?' + PCW)) return { do: 'press', move: 'shot', pc: true };
+    if (Q('ferme (?:toutes? )?(?:les|mes|tout(?:es)?) ?(?:applis|applications|fenetres|programmes)?(?: (?:sur|de|du) ' + PCW + ')?')) return SY("Je ne ferme pas tout d'un coup, tu pourrais perdre un travail pas enregistré. Dis-moi laquelle fermer, ou dis : réduis tout.");
+    if ((ph = /^ouvre (?:un )?(?:nouvel |nouveau )?onglet (?:sur|avec|vers) (.+)$/.exec(f))) return { do: 'site', name: clean(t.slice(f.length - ph[1].length)), pc: true, url: '' };
+    if ((ph = /^(?:ouvre|va sur|montre|affiche)(?: moi)? (?:ma |mon |mes )?(?:chaine |compte |profil |page |live )(?:sur )?(kick|twitch|tik ?tok)$/.exec(f))) return { do: 'site', url: { kick: 'kick.com/math-0235', twitch: 'www.twitch.tv/math_0235' }[ph[1]] || 'www.tiktok.com/@mat_0230', pc: false, tel: false };
+    if ((ph = /^ferme (?:moi )?(?:l appli(?:cation)? )?(.+)$/.exec(f)) && !new RegExp(PCW + '$|onglet|fenetre|session').test(f)) return { do: 'close', app: clean(t.slice(f.length - ph[1].length)) };
+    // liste, notes
+    if ((ph = /^(?:enleve|retire|supprime|efface|raye) (?:le |la |les |l |du |de la |des )?(.+?) (?:de|sur|dans) (?:la |ma )(?:liste|liste de courses|liste des courses)$/.exec(f))) return { do: 'listdel', item: ph[1] };
+    if (Q('(?:prends?|fais|ecris|ajoute) (?:moi )?(?:une )?note')) return { do: 'note', text: '' };
+    if ((ph = /^(?:note|prends? (?:une )?note|retiens|souviens toi|rappelle toi|memorise)(?: que| qu| de| d|:)? (.+)$/.exec(f)) && !/ sur (?:mon |le )?(?:pc|ordi)/.test(f)) return { do: 'note', text: clean(t.slice(f.length - ph[1].length)) };
+    if (Q('(?:lis|montre|donne|quelles sont|c est quoi|dis)(?: moi)? (?:mes|les) notes?|mes notes')) return { do: 'notes' };
+    if (Q('(?:efface|supprime|vide|enleve) (?:toutes )?(?:mes|les) notes')) return { do: 'notesclear' };
+    if ((ph = /^(?:ou est ce que j ai|qu est ce que j ai note|j ai note quoi)(?: (?:sur|pour))?(?: (.+))?$/.exec(f))) return { do: 'notes', q: ph[1] || '' };
+    // rappels à une heure précise, réveils
+    if ((ph = /^(?:mets?|ajoute|cree|programme|fais)(?: moi)? un rappel(?=\s|$)/.exec(f))) { t = 'rappelle-moi' + t.slice(ph[0].length); f = 'rappelle moi' + f.slice(ph[0].length); if (f === 'rappelle moi') return { do: 'remind', h: null, m: 0, day: 0, text: '' }; }
+    if (/^(?:(?:tu )?(?:me )?rappelles?(?: moi)?|fais moi penser|previens moi|pense a me rappeler)\s/.test(f)) {
+      var rd = duration(f.replace(/\s(?:a|pour|vers)\s+(\d{1,2}|midi|minuit|[a-z]+)\s*(?:heures?|h)(?:\s*\d{1,2})?(?=\s|$)/, ' ')), rel = /\bdans\s/.test(f), hr = new RegExp('(?:^|\\s)(?:a|vers|pour)\\s+(?:(midi|minuit)(?:\\s+(et quart|et demie?))?|' + N + '\\s*(?:heures?|h)\\s*(?:(\\d{1,2})|(et quart|et demie?|moins le quart))?)').exec(f), tom = /\bdemain\b/.test(f), aft = /\b(?:apres demain)\b/.test(f);
+      if (rel && rd && !/\s(?:de|d|que|qu)\s/.test(f.replace(/^.*?rappelle\S*/, ''))) return { do: 'remindin', sec: rd };
+      if (!rel || !rd) {
+        var wt2 = f, cut = function (r) { var z; while ((z = r.exec(wt2))) { t = t.slice(0, z.index) + ' ' + t.slice(z.index + z[0].length); wt2 = wt2.slice(0, z.index) + ' ' + wt2.slice(z.index + z[0].length); } };
+        if (hr) { var hrs = hr[0].replace(/\s+$/, ''); cut(new RegExp(hrs.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s|$)')); }
+        cut(/^(?:(?:tu )?(?:me )?rappelles?(?: moi)?|fais moi penser|previens moi|pense a me rappeler)(?=\s)/); cut(/(?:^|\s)(?:apres demain|demain|ce soir|cet apres midi|aujourd hui|(?:du |le )?matin|(?:du |le )?soir)(?=\s|$)/); wt2 = wt2.replace(/^\s+/, function (z) { t = t.slice(z.length); return ''; }); cut(/^(?:de|d|que|qu|a|quand|pour)(?=\s)/);
+        var H = null, M = 0; if (hr) { H = hr[1] ? (hr[1] === 'midi' ? 12 : 0) : num(hr[3]); M = hr[4] ? +hr[4] : hr[5] || hr[2] ? { q: 15, d: 30 }[(hr[5] || hr[2]).slice(3, 4)] || 0 : 0; if (hr[5] === 'moins le quart') { H = (H + 23) % 24; M = 45; } if (/\bsoir\b/.test(f) && H < 12) H += 12; }
+        return { do: 'remind', h: H, m: M, day: aft ? 2 : tom ? 1 : 0, eve: /ce soir/.test(f), text: clean(t).replace(/^['’\s]+/, '') };
+      }
+    }
+    if (Q('(?:annule|supprime|enleve|desactive|arrete|coupe) (?:mon |le |mes |les |tous mes |tous les )?reveils?|(?:montre|affiche)(?: moi)? (?:mes|les) (?:reveils|alarmes)|(?:quels sont )?mes reveils')) return { do: 'phone', k: 'alarms' };
+    if ((ph = duration(f)) && /^(?:reveille moi|mets(?: moi)? un reveil) dans\s/.test(f)) return { do: 'wakein', sec: ph };
+    if (Q('(?:il )?(?:me )?(?:reste|restes) (?:t il )?combien(?: de temps)?(?: (?:au|sur le|pour le) (?:minuteur|timer))?|combien de temps (?:il )?(?:me )?reste(?: t il)?|ou en est le (?:minuteur|timer)|(?:quels sont )?mes (?:rappels|minuteurs)|j ai quoi comme rappels|lis mes rappels')) return { do: 'timeleft' };
+    if (Q('(?:annule|supprime|efface) (?:mes |les |mon |le |tous mes )rappels?')) return { do: 'timeroff' };
+    // calculs
+    if ((ph = new RegExp('(?:combien (?:ca )?(?:font|fait)|calcule|c est combien|ca fait combien)?\\s*' + N + '\\s*(?:%|pour cent|pourcent)\\s+de\\s+' + N).exec(f))) return SY('Ça fait ' + nice(num(ph[1]) * num(ph[2]) / 100) + '.');
+    if ((ph = conv(f))) return SY(ph);
+    if ((ph = /^(?:c est ou|ou est|ou se trouve|trouve moi|cherche moi)\s+(?:le |la |l |un |une )?(.+?)\s+(?:le|la) plus proche$/.exec(f))) return { do: 'find', tel: false, app: 'nav', q: clean(t.slice(f.indexOf(ph[1]), f.indexOf(ph[1]) + ph[1].length)), pc: false };
+    // dates et heures ailleurs
+    if ((ph = /(?:quelle heure (?:est il|il est)|il est quelle heure|l heure qu il est|heure)\s+(?:a|au|aux|en)\s+([a-z ]+)$/.exec(f)) && ZONES[ph[1].trim()]) return { do: 'timein', zone: ZONES[ph[1].trim()], city: clean(t.slice(f.length - ph[1].length)) };
+    if (/^(?:c est quand|dans combien de (?:jours|temps)|combien de (?:jours|dodos|temps)|il reste combien de (?:jours|dodos)|quel jour (?:tombe|est|c est))/.test(f) && (ph = whenIs(f))) return { do: 'until', d: ph[0], m: ph[1], name: ph[2] };
+    // « envoie un SMS à maman pour dire que… », « pour lui dire salut »
+    if (/^(?:envoie|ecris|envoyer|ecrire)\s/.test(f) && (ph = /\s+pour\s+(?:lui\s+|leur\s+)?(?:dire|demander|prevenir)\s+(?:que\s+|qu\s?)?/.exec(f)) && !/\s(?:que|qu)\s/.test(f.slice(0, ph.index))) { t = t.slice(0, ph.index) + ' que ' + t.slice(ph.index + ph[0].length); f = f.slice(0, ph.index) + ' que ' + f.slice(ph.index + ph[0].length); }
+    if ((ph = /^(?:(?:reponds|repond|dis|ecris)\s+(?:lui|leur)\s+(?:que\s+|qu\s)?|(?:lui|leur)\s+(?:que\s+|qu\s))(.+)$/.exec(f)) && !/^(?:a ma place|toi meme|toute seule)/.test(ph[1])) return { do: 'reply', to: '', last: clean(t.slice(f.length - ph[1].length)) };
     // « ouvre-moi », « mets-nous » : on enlève le petit mot
     m = /^((?:ouvre|lance|mets|allume|cherche|demarre|ferme|trouve|affiche)\s+)(?:moi|nous)\s+/.exec(f); if (m) { t = t.slice(0, m[1].length) + t.slice(m[0].length); f = f.slice(0, m[1].length) + f.slice(m[0].length); }
     // appels Discord sur le PC : « coupe l'appel Discord sur mon PC », « coupe mon micro »
@@ -124,7 +209,7 @@
     var pcEnd = /\s+(?:sur|depuis|dans)\s+(?:mon\s+|le\s+|l\s+)?(?:pc|p c|ordi|ordinateur)(?=$|\s+et\s)/.exec(f), f2 = f, t2 = t, sm;
     if (pcEnd) { f2 = f.slice(0, pcEnd.index) + f.slice(pcEnd.index + pcEnd[0].length); t2 = t.slice(0, pcEnd.index) + t.slice(pcEnd.index + pcEnd[0].length); }
     var AP = '(netflix|you ?tube|(?:amazon )?prime(?: video)?|disney(?: plus| ?\\+)?|twitch|kick|tik ?tok|spotify|crunchyroll|google maps|maps|google|play ?store|amazon)', LK = '(?:mets?|mais|cherche|recherche|lance|joue|regarde|trouve|affiche)(?:\\s+moi)?', FL = '(?:(?:le|un|la|une)\\s+(?:film|serie|video|chaine|live|jeu|appli)\\s+(?!d[eu]\\s)|(?:le|un)\\s+film\\s+)?';
-    function found(app, q) { q = clean(q); return q ? { do: 'find', tel: tel, app: key(app).replace(/^amazonprime.*|^prime.*/, 'prime').replace(/^disney.*/, 'disney').replace(/^googlemaps$/, 'maps'), q: q, pc: !!pcEnd } : null; }
+    function found(app, q) { q = clean(q).replace(/^(?:des |les |une |la )?(?:vidéos?|musiques?|films?)\s+(?:de |d['’]|sur )/i, '') || clean(q); return q ? { do: 'find', tel: tel, app: key(app).replace(/^amazonprime.*|^prime.*/, 'prime').replace(/^disney.*/, 'disney').replace(/^googlemaps$/, 'maps'), q: q, pc: !!pcEnd } : null; }
     function cut(g) { return t2.slice(f2.length - g.length); }
     if ((sm = new RegExp('^(?:ouvre|lance|va\\s+sur|vas\\s+sur|allume|demarre|mets)\\s+(?:sur\\s+)?(?:l\\s+appli\\s+)?' + AP + '\\s+(?:et|puis|et puis)\\s+' + LK + '\\s+' + FL + '(.+)$').exec(f2))) return found(sm[1], cut(sm[2]));
     if ((sm = new RegExp('^' + LK + '\\s+sur\\s+' + AP + '\\s+' + FL + '(.+)$').exec(f2))) return found(sm[1], cut(sm[2]));
@@ -205,7 +290,7 @@
     return { do: 'ask', text: clean(raw) };
   }
   // « ouvre Snap et monte le son » -> deux ordres, seulement si chaque morceau est vraiment un ordre
-  var ALONE = { open: 1, torch: 1, volume: 1, play: 1, likes: 1, pc: 1, pccmd: 1, timer: 1, alarm: 1, time: 1, date: 1, battery: 1, weather: 1, find: 1, site: 1, mode: 1, ps: 1, server: 1, press: 1, phone: 1, scan: 1, stop: 1, next: 1, messages: 1, listadd: 1, coin: 1, joke: 1 };
+  var ALONE = { open: 1, torch: 1, volume: 1, play: 1, likes: 1, pc: 1, pccmd: 1, timer: 1, alarm: 1, time: 1, date: 1, battery: 1, weather: 1, find: 1, site: 1, mode: 1, ps: 1, server: 1, press: 1, phone: 1, scan: 1, remind: 1, note: 1, close: 1, stop: 1, next: 1, messages: 1, listadd: 1, coin: 1, joke: 1 };
   function split(raw) {
     var one = understand(raw); if (one.do === 'reply' || one.do === 'find' || (one.do === 'timer' && one.label)) return [raw];
     var p = raw.split(/\s*(?:,\s*)?(?:\s(?:et puis|et après|et ensuite|puis|ensuite|et)\s)\s*/i).filter(Boolean); if (p.length < 2 || p.length > 5) return [raw];

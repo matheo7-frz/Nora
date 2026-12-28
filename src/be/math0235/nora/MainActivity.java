@@ -462,10 +462,16 @@ public class MainActivity extends Activity {
             } } catch (Exception e) {}
             emit("short", ok ? u : "");
         } }); }
+        @JavascriptInterface public void remind(int id, String at, String text, boolean real) { Remind.set(MainActivity.this, id, Long.parseLong(at), text); }
+        @JavascriptInterface public void unremind(int id) { Remind.cancel(MainActivity.this, id); }
+        @JavascriptInterface public String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; } }
+        @JavascriptInterface public void updCheck() { ui(new Runnable() { public void run() { checkUpdate(); } }); }
         @JavascriptInterface public boolean ringer(String k) { try { am.setRingerMode("ring".equals(k) ? AudioManager.RINGER_MODE_NORMAL : AudioManager.RINGER_MODE_VIBRATE); return true; } catch (Exception e) { return false; } }
         /** Ouvre une page de réglages d'Android, ou l'appareil photo. */
         @JavascriptInterface public boolean settings(String k) {
             if ("dev".equals(k)) { Bundle b = new Bundle(); b.putString(":settings:fragment_args_key", "toggle_adb_wireless"); return go(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).putExtra(":settings:fragment_args_key", "toggle_adb_wireless").putExtra(":settings:show_fragment_args", b)) || go(new Intent(Settings.ACTION_SETTINGS)); }
+            if ("calls".equals(k)) return go(new Intent(Intent.ACTION_VIEW).setType("vnd.android.cursor.dir/calls")) || go(new Intent(Intent.ACTION_DIAL));
+            if ("alarms".equals(k)) return go(new Intent(AlarmClock.ACTION_SHOW_ALARMS));
             String a = "camera".equals(k) ? MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA : "bluetooth".equals(k) ? Settings.ACTION_BLUETOOTH_SETTINGS : "wifi".equals(k) ? Settings.ACTION_WIFI_SETTINGS : k.contains("avion") ? Settings.ACTION_AIRPLANE_MODE_SETTINGS : "gps".equals(k) || "localisation".equals(k) ? Settings.ACTION_LOCATION_SOURCE_SETTINGS : "ecran".equals(k) || "luminosite".equals(k) ? Settings.ACTION_DISPLAY_SETTINGS : "son".equals(k) ? Settings.ACTION_SOUND_SETTINGS : "batterie".equals(k) ? Intent.ACTION_POWER_USAGE_SUMMARY : k.startsWith("appli") ? Settings.ACTION_APPLICATION_SETTINGS : "stockage".equals(k) ? Settings.ACTION_INTERNAL_STORAGE_SETTINGS : k.startsWith("partage") ? Settings.ACTION_WIRELESS_SETTINGS : Settings.ACTION_SETTINGS;
             return go(new Intent(a)) || go(new Intent(Settings.ACTION_SETTINGS));
         }
