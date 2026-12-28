@@ -181,6 +181,11 @@ public class MainActivity extends Activity {
     }
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        if ("nora.mod".equals(i.getAction())) {
+            int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, 1); Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (st == PackageInstaller.STATUS_PENDING_USER_ACTION && ask != null) startActivity(ask); else emit("mod", obj("ok", st == PackageInstaller.STATUS_SUCCESS, "stop", st == PackageInstaller.STATUS_FAILURE_ABORTED, "why", i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)));
+            return;
+        }
         if ("nora.install".equals(i.getAction())) {
             int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, 1); Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
             if (st == PackageInstaller.STATUS_PENDING_USER_ACTION && ask != null) startActivity(ask); else if (st != PackageInstaller.STATUS_SUCCESS) emit("upd", obj("err", "Android a refusé l'installation."));
@@ -198,6 +203,14 @@ public class MainActivity extends Activity {
         if (System.currentTimeMillis() - updAt < 15 * 60000L) return; updAt = System.currentTimeMillis();
         net.execute(new Runnable() { public void run() { try { JSONObject v = new JSONObject(new String(grab("version.json"), "UTF-8")); if (v.getInt("code") > getPackageManager().getPackageInfo(getPackageName(), 0).versionCode) { upd = v; emit("upd", obj("name", v.getString("name"))); } } catch (Exception e) {} } });
     }
+    /** Installe un des deux petits modules de Nora. Android demande toujours ton accord. */
+    void installModule(final String file, final String sha) { net.execute(new Runnable() { public void run() { try {
+        JSONObject v = new JSONObject(new String(grab("version.json"), "UTF-8")); byte[] b = grab(file); if (!Link.hex(java.security.MessageDigest.getInstance("SHA-256").digest(b)).equals(v.getString(sha))) throw new IOException("fichier abîmé");
+        PackageInstaller pi = getPackageManager().getPackageInstaller(); int id = pi.createSession(new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL));
+        PackageInstaller.Session s = pi.openSession(id); OutputStream o = s.openWrite("mod", 0, b.length); o.write(b); s.fsync(o); o.close();
+        s.commit(android.app.PendingIntent.getActivity(MainActivity.this, 8, new Intent(MainActivity.this, MainActivity.class).setAction("nora.mod"), Build.VERSION.SDK_INT >= 31 ? 0x02000000 : 0).getIntentSender()); s.close();
+    } catch (Exception e) { emit("mod", obj("ok", false, "why", "" + e.getMessage())); } } }); }
+    boolean has(String pkg) { try { getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; } }
     void installUpdate() { net.execute(new Runnable() { public void run() { try {
         byte[] b = grab("Nora.apk"); if (!Link.hex(java.security.MessageDigest.getInstance("SHA-256").digest(b)).equals(upd.getString("apkSha"))) throw new IOException("fichier abîmé");
         PackageInstaller pi = getPackageManager().getPackageInstaller(); int id = pi.createSession(new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL));
@@ -427,6 +440,15 @@ public class MainActivity extends Activity {
                 h.postDelayed(new Runnable() { public void run() { watching = false; try { m.stopServiceDiscovery(l); } catch (Exception e) {} } }, 300000);
             } catch (Exception e) {}
         } }); }
+        @JavascriptInterface public void modInstall(String which) { if ("hands".equals(which)) installModule("Nora-Mains.apk", "handSha"); else installModule("Nora-Messages.apk", "msgSha"); }
+        @JavascriptInterface public boolean modHas(String which) { return has("hands".equals(which) ? "be.math0235.nora.mains" : MOD); }
+        @JavascriptInterface public boolean handsOn() { String s = Settings.Secure.getString(getContentResolver(), "enabled_accessibility_services"); return s != null && s.contains("be.math0235.nora.mains/") && has("be.math0235.nora.mains"); }
+        @JavascriptInterface public void modPage(String k) {
+            if ("access".equals(k)) go(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); else if ("notif".equals(k)) go(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
+            else go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ("info-hands".equals(k) ? "be.math0235.nora.mains" : MOD))));
+        }
+        /** Sans les mains : ouvre l'appli avec ton message, et le copie. C'est toi qui choisis la personne. */
+        @JavascriptInterface public boolean share(String pkg, String text) { copy(text, false); if (go(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).setPackage(pkg))) return true; Intent i = getPackageManager().getLaunchIntentForPackage(pkg); return i != null && go(i); }
         @JavascriptInterface public boolean camOk() { return checkSelfPermission(Manifest.permission.CAMERA) == 0; }
         @JavascriptInterface public void askCam() { requestPermissions(new String[]{Manifest.permission.CAMERA}, 8); }
         @JavascriptInterface public void buzz() { try { ((Vibrator) getSystemService(VIBRATOR_SERVICE)).vibrate(60); } catch (Exception e) {} }

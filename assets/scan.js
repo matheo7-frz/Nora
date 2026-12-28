@@ -83,7 +83,7 @@ if (typeof document !== 'undefined') (function () {
     if (r.copy) N.copy(r.copy, !!r.hide);
     if (r.kind === 'text' && r.copy) return say('C\'est copié.');
     close();
-    if (r.kind === 'snap') { if (!N.view(r.url, 'com.snapchat.android')) return say("Je n'arrive pas à ouvrir Snapchat."); return N.handsOk() ? N.hands('addsnap', r.user) : say('Voilà son profil. Touche Ajouter.'); }
+    if (r.kind === 'snap') { if (!N.view(r.url, 'com.snapchat.android')) return say("Je n'arrive pas à ouvrir Snapchat."); return N.handsOn() ? N.hands('addsnap', r.user) : say('Voilà son profil. Touche Ajouter.'); }
     if (r.kind === 'wifi') return say(r.copy ? 'Le mot de passe est copié. Choisis le wifi et colle-le.' : 'Choisis le wifi dans la liste.', function () { N.settings('wifi'); idle(); });
     if (r.kind === 'tel' || r.kind === 'card') { N.dial(r.num); return idle(); }
     if (r.kind === 'sms') { N.sms(r.num, r.body); return idle(); }

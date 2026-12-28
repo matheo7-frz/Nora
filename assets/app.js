@@ -57,7 +57,7 @@ window.onNative = function (type, d) {
   if (type === 'link') { if (d.on) { hello(); if (pcWait) { var pq = pcWait; pcWait = null; if (pq.until > Date.now()) setTimeout(function () { N.linkSend(JSON.stringify({ t: 'cmd', c: pq.c, a: pq.a })); }, 8000); } } top_(); if (d.on && sheet() && step === 2) nextStep(); return; }
   if (type === 'pcmsg') return pcmsg(d);
   if (type === 'mic') { if (sheet()) nextStep(); else idle(); return; }
-  if (type === 'front') { front = true; MSG = N.hasMsgs(); top_(); if (!sheet() && !busy) idle(); return; }
+  if (type === 'front') { front = true; if (modOpen) modules(); MSG = N.hasMsgs(); top_(); if (!sheet() && !busy) idle(); return; }
   if (type === 'always') { if (!busy && !sheet()) idle(); return; }
   if (type === 'wake') { if (mode === 'wake' || mode === 'music') tap(); return; }
   if (type === 'upd') { var ub = $('upd'); ub.hidden = false; ub.textContent = d.err || 'Mettre à jour Nora (' + d.name + ')'; ub.onclick = function () { ub.textContent = 'Je télécharge…'; N.updInstall(); }; return; }
@@ -68,6 +68,7 @@ window.onNative = function (type, d) {
   if (type === 'smsperm') { top_(); return say(d === '1' ? "Merci. Maintenant je peux envoyer tes SMS moi-même, après ton oui." : "D'accord. Je préparerai tes SMS, et tu toucheras Envoyer."); }
   if (type === 'sms') return say(d === '1' ? "C'est envoyé." : d === '0' ? "Le SMS n'est pas parti. Vérifie ton réseau." : "Le téléphone ne m'a pas confirmé l'envoi. Vérifie dans tes messages.");
   if (type === 'hands') return handed(d);
+  if (type === 'mod') { modErr = d.ok || d.stop ? '' : d.why || 'refusé'; if (modOpen) modules(); return; }
   if (type === 'cam') return scanCam(d === '1');
   if (type === 'short') return scanLong(d);
   if (type === 'adb') return N.linkSend(JSON.stringify({ t: 'adb', kind: d.kind, name: d.name, port: d.port }));
@@ -327,7 +328,7 @@ function player(ev) {
 // ---------- messages ----------
 function msgs(app) { return (parse(N.messages()) || []).filter(function (m) { return !app || B.flat(m.app + (/messag/i.test(m.app) ? ' sms' : '')).indexOf(app) >= 0; }).sort(function (a, b) { return b.time - a.time; }); }
 function readMsgs(app, who) {
-  if (!MSG) return say("Installe d'abord le module Messages, depuis Nora sur ton PC.");
+  if (!MSG) return say("Il me faut le module Messages. Je t'ouvre l'installation.", function () { modules(); });
   var l = msgs(app), all = msgs('');
   if (who) {
     var names = all.map(function (m) { return m.from; }), hit = B.match(who, names, .7) || B.match(who, names.map(function (n) { return n.split(' ')[0]; }), .7);
@@ -371,7 +372,6 @@ function sendIt(p, x, net) {
   if (net && !viaPc) {
     if (net === 'discord' && !/^\d{17,20}$/.test(id || '')) id = '';
     if (net === 'whatsapp' && p.key.length < 8) return say(noOne(p.from));
-    if (!N.handsOk()) return say('Pour ' + NETS[net] + ', il me faut mes mains. Installe-les depuis Nora sur ton PC, page Messages.');
     if (closed || N.locked()) return say('Pour ' + NETS[net] + ", déverrouille ton téléphone. Par SMS, je peux l'envoyer écran verrouillé.");
   }
   if (!net && p.key.length < 3) return say(noOne(p.from));
@@ -386,12 +386,31 @@ function sendIt(p, x, net) {
   })('');
   function fly() {
     look('think', "J'envoie"); if (!net) return N.smsSend(p.key, x);
+    if (!viaPc && !N.handsOn()) { var pk = net === 'whatsapp' ? 'com.whatsapp' : CHAT[net][0]; if (!(net === 'whatsapp' && p.key.length >= 8)) { if (!N.share(pk, x)) return say("Je n'arrive pas à ouvrir " + NETS[net] + '.'); return say('Choisis ' + p.from + " et envoie. Ton message est copié, colle-le s'il n'apparaît pas. Pour que je le fasse seule, installe mes mains, en haut de Nora."); } }
     if (viaPc) return pcDo('dm', JSON.stringify({ to: id && !/^\d+$/.test(id) ? id : p.from, text: x }));
-    if (net === 'whatsapp') { var n = p.key.replace(/^\+/, '').replace(/^00/, '').replace(/^0/, '32'); if (!N.view('https://wa.me/' + n + '?text=' + encodeURIComponent(x), 'com.whatsapp')) return say("Je n'arrive pas à ouvrir WhatsApp."); return N.hands('whatsapp', ''); }
+    if (net === 'whatsapp') { var n = p.key.replace(/^\+/, '').replace(/^00/, '').replace(/^0/, '32'); if (!N.view('https://wa.me/' + n + '?text=' + encodeURIComponent(x), 'com.whatsapp')) return say("Je n'arrive pas à ouvrir WhatsApp."); return N.handsOn() ? N.hands('whatsapp', '') : say('Ton message est prêt. Touche Envoyer.'); }
     var c = CHAT[net]; if (!id) { N.openApp(c[0]); return N.hands('chat', JSON.stringify({ pkg: c[0], open: c[3], who: p.from, text: x })); }
     if (!N.view(c[1] + encodeURIComponent(id), c[0])) return say("Je n'arrive pas à ouvrir " + NETS[net] + '.'); N.hands('chat', JSON.stringify({ pkg: c[0], open: c[2], text: x }));
   }
   function old(x) { if (closed) return say("Pour envoyer un message, déverrouille ton téléphone et ouvre Nora."); say("Ton message pour " + p.from + " est prêt. Touche Envoyer.", function () { N.sms(p.key, x); idle(); }); }
+}
+// ---------- installer les mains et les messages, tout sur le téléphone ----------
+var modOpen = false, modErr = '', modGo = '';
+function modules() {
+  modOpen = true; show(true); var w = $('wiz'); w.textContent = '';
+  var h1 = N.modHas('hands'), h2 = N.handsOn(), m1 = N.modHas('msgs'), m2 = N.notifOk(), s = !h1 ? 0 : !h2 ? 1 : !m1 ? 2 : !m2 ? 3 : 4, a = el('div', 'acts'), main, alt, altGo;
+  var T = [['Installe mes mains', "Avec elles, j'appuie sur les boutons à ta place : envoyer un Snap, liker, défiler.\nJe vois l'écran seulement pour trouver le bouton que tu demandes. Jamais dans les banques, les paiements et les réglages.", 'Installer'],
+    ['Active mes mains', 'Dans la page qui s\'ouvre : cherche « Nora Mains » (parfois dans « Applications installées » ou « Services installés »), touche-la, puis active-la.', "Ouvrir l'accessibilité"],
+    ['Mes mains sont prêtes', 'Il reste un module, si tu veux : il me permet de lire tes messages et de dire qui t\'appelle.', 'Installer la lecture des messages'],
+    ['Active la lecture des messages', 'Dans la page qui s\'ouvre, touche « Nora Messages » et active-la.', "Ouvrir l'accès aux notifications"],
+    ['Tout est installé', 'Essaie : « Dis Nora, envoie un message sur Snap ».', 'Terminer']][s];
+  w.append(el('h1', '', T[0]), el('p', 'txt', T[1])); if (modErr) w.append(el('p', 'txt', "Android n'a pas voulu : " + modErr.slice(0, 160) + '\nEnvoie une photo de cet écran à Claude.')); if (modGo === s) w.append(el('p', 'txt', 'Je télécharge, puis touche « Installer »…'));
+  main = el('button', 'go', T[2]); main.onclick = function () { modErr = ''; if (s === 0 || s === 2) { modGo = s; N.modInstall(s ? 'msgs' : 'hands'); return modules(); } if (s === 4) return done(); N.modPage(s === 1 ? 'access' : 'notif'); };
+  if (modErr) modGo = ''; a.append(main);
+  if (s === 1 || s === 3) { alt = el('button', 'link', "C'est grisé ou « paramètre restreint »"); alt.onclick = function () { say("Dans la page qui s'ouvre, touche les trois points en haut, puis Autoriser les paramètres restreints. Ensuite, reviens ici.", function () { N.modPage(s === 1 ? 'info-hands' : 'info-msgs'); }); }; a.append(alt); }
+  if (s !== 4) { var l = el('button', 'later', s > 1 ? 'Non merci' : 'Plus tard'); l.onclick = done; a.append(l); }
+  w.append(a);
+  function done() { modOpen = false; modErr = modGo = ''; MSG = N.hasMsgs(); show(false); top_(); hello(); idle(); }
 }
 // ---------- le téléphone ----------
 function phone(i) {
@@ -406,7 +425,7 @@ function press(i) {
   if (i.q && /(^|\s)(payer|acheter|commander|virement|paiement|pay|buy)(\s|$)/.test(B.flat(i.q))) return say("Pour payer ou acheter, je te laisse appuyer toi-même.");
   if (i.q && /(supprim|efface|desinstall|reinitial|publi|bloqu|resili)/.test(B.flat(i.q)) && !i.sure) return question("J'appuie sur " + i.q + ' ? Dis oui ou non.', function (a) { if (!B.yes(a)) return say("D'accord, je n'appuie pas."); i.sure = true; press(i); });
   if (i.pc) return pcDo('press', JSON.stringify({ q: i.q || '', move: i.move || '', n: i.n || 0, wait: i.wait || 0 }));
-  if (!N.handsOk()) return say("Il me faut mes mains. Installe-les depuis Nora sur ton PC, page Messages.");
+  if (!N.handsOn()) return say("Il me faut mes mains. Je t'ouvre l'installation.", function () { modules(); });
   if (N.locked()) return say("Déverrouille d'abord ton téléphone.");
   N.hands(i.move || 'press', i.move === 'swipe' ? (i.n || 1) + ',' + (i.wait || 0) : i.q || '');
 }
@@ -418,12 +437,12 @@ function handed(d) {
   if (d.code === 1 && d.t === 'lock') return idle();
   if (d.code === 1 && NAMES[d.t]) return say(NAMES[d.t]);
   if (d.code === 6) return say("C'était déjà fait.");
-  if (d.t === 'chat') return say(d.code === 1 ? "C'est envoyé." : d.code === 7 ? "Le message est écrit, mais je n'ai pas trouvé le bouton Envoyer. Touche-le." : d.code === 8 ? "Il y a plusieurs personnes avec ce nom. Dis-moi son nom complet. Je n'ai rien envoyé." : d.code === 5 || d.code === 0 ? "Mes mains ne sont pas activées. Va dans Nora sur ton PC, page Messages." : "Je n'ai pas réussi à ouvrir la conversation. Je n'ai rien envoyé.");
+  if (d.t === 'chat') return say(d.code === 1 ? "C'est envoyé." : d.code === 7 ? "Le message est écrit, mais je n'ai pas trouvé le bouton Envoyer. Touche-le." : d.code === 8 ? "Il y a plusieurs personnes avec ce nom. Dis-moi son nom complet. Je n'ai rien envoyé." : d.code === 5 || d.code === 0 ? "Mes mains ne sont pas activées. Touche Installer mes mains, en haut de Nora." : "Je n'ai pas réussi à ouvrir la conversation. Je n'ai rien envoyé.");
   if (d.t === 'whatsapp') return say(d.code === 1 ? "C'est envoyé." : d.code === 2 ? "Le message est écrit dans WhatsApp, mais je n'ai pas trouvé le bouton Envoyer." : "Mes mains ne sont pas activées. Le message est prêt dans WhatsApp.");
-  say(d.code === 1 ? "C'est fait." : d.code === 2 ? (d.t === 'press' ? "Je ne vois pas ce bouton à l'écran." : "Je n'y arrive pas ici.") : d.code === 3 ? "Ici, je n'appuie pas : c'est un endroit sensible." : "Mes mains ne sont pas activées. Va dans Nora sur ton PC, page Messages.");
+  say(d.code === 1 ? "C'est fait." : d.code === 2 ? (d.t === 'press' ? "Je ne vois pas ce bouton à l'écran." : "Je n'y arrive pas ici.") : d.code === 3 ? "Ici, je n'appuie pas : c'est un endroit sensible." : "Mes mains ne sont pas activées. Touche Installer mes mains, en haut de Nora.");
 }
 function reply(i) {
-  if (!MSG) return say("Installe d'abord le module Messages, depuis Nora sur ton PC.");
+  if (!MSG) return say("Il me faut le module Messages. Je t'ouvre l'installation.", function () { modules(); });
   if (!N.notifOk()) return say("Il faut d'abord me donner l'accès aux messages, dans les réglages.");
   var all = msgs(''), can = all.filter(function (m) { return m.canReply; });
   if (!can.length) return say(all.length ? "Ces messages-là n'ont pas de bouton pour répondre." : "Je n'ai pas de message auquel répondre. Je peux répondre seulement quand la notification est encore là.");
@@ -523,7 +542,7 @@ function wizard(n) {
 // toujours visible : le PC est-il joignable ?
 function pcState() { var e = $('pcst'), on = !!N.linkPc(); e.hidden = !N.linkPaired(); e.className = on ? 'on' : ''; e.textContent = on ? 'PC relié' : N.ip() ? 'PC pas relié : ouvre Nora dessus' : 'PC pas relié : mets le wifi'; }
 setInterval(function () { if (front) { pcState(); chips(); } }, 3000);
-function top_() { pcState(); chips(); var i = STEPS.findIndex(function (s) { return !s.ok(); }), b = $('todo'); b.hidden = i < 0; if (i < 0 && !N.canBg()) { b.hidden = false; b.textContent = 'Autoriser à ouvrir les applis'; b.onclick = function () { N.askBg(); }; return; } if (i < 0 && !N.smsOk() && people().length && !b.dataset.sms) { b.hidden = false; b.textContent = 'Autoriser à envoyer les SMS'; b.onclick = function () { b.dataset.sms = 1; N.askSms(); }; return; } if (i >= 0) { b.textContent = ['Autoriser le micro', "Installer l'oreille", 'Relier le PC'][i]; b.onclick = function () { resumeAfter = false; wizard(i); }; } }
+function top_() { pcState(); chips(); var i = STEPS.findIndex(function (s) { return !s.ok(); }), b = $('todo'); b.hidden = i < 0; if (i < 0 && !N.canBg()) { b.hidden = false; b.textContent = 'Autoriser à ouvrir les applis'; b.onclick = function () { N.askBg(); }; return; } if (i < 0 && !N.smsOk() && people().length && !b.dataset.sms) { b.hidden = false; b.textContent = 'Autoriser à envoyer les SMS'; b.onclick = function () { b.dataset.sms = 1; N.askSms(); }; return; } if (i < 0 && !N.handsOn()) { b.hidden = false; b.textContent = 'Installer mes mains'; b.onclick = function () { resumeAfter = false; modules(); }; return; } if (i >= 0) { b.textContent = ['Autoriser le micro', "Installer l'oreille", 'Relier le PC'][i]; b.onclick = function () { resumeAfter = false; wizard(i); }; } }
 
 // ---------- la boule : du verre sombre, des lueurs qui coulent dedans et l'anneau de Nora autour ----------
 var cv = $('orb'), cx = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches, amp = 0, spin = 0, flow = 0, lastT = 0, waves = [], lastWave = 0;
