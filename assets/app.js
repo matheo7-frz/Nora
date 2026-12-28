@@ -8,7 +8,7 @@ function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 var mode = 'off', busy = false, front = true, musicOn = false, resumeAfter = false, after = null, waiting = null, level = 0, partial = '', errs = 0, wakeT = 0, spokenT = 0, token = 0;
 var queue = [], qi = -1, badTracks = 0, playT = 0, want = null, reqs = {}, rid = 0, history_ = [], timers = [], login = '';
 function look(s, label) { mode = s; $('state').textContent = label; }
-function sheet() { return document.querySelector('.sheet.on'); }
+function sheet() { return modOpen ? null : document.querySelector('.sheet.on'); }
 
 var next_ = [];
 // messages et appels lus à voix haute
@@ -57,7 +57,7 @@ window.onNative = function (type, d) {
   if (type === 'link') { if (d.on) { hello(); if (pcWait) { var pq = pcWait; pcWait = null; if (pq.until > Date.now()) setTimeout(function () { N.linkSend(JSON.stringify({ t: 'cmd', c: pq.c, a: pq.a })); }, 8000); } } top_(); if (d.on && sheet() && step === 2) nextStep(); return; }
   if (type === 'pcmsg') return pcmsg(d);
   if (type === 'mic') { if (sheet()) nextStep(); else idle(); return; }
-  if (type === 'front') { front = true; if (modOpen) modules(); MSG = N.hasMsgs(); top_(); if (!sheet() && !busy) idle(); return; }
+  if (type === 'front') { front = true; if (modOpen) { var had = modHands; modules(); if (!had && modHands) say('Mes mains sont prêtes. Tu peux me parler.'); } MSG = N.hasMsgs(); top_(); if (!sheet() && !busy) idle(); return; }
   if (type === 'always') { if (!busy && !sheet()) idle(); return; }
   if (type === 'wake') { if (mode === 'wake' || mode === 'music') tap(); return; }
   if (type === 'upd') { var ub = $('upd'); ub.hidden = false; ub.textContent = d.err || 'Mettre à jour Nora (' + d.name + ')'; ub.onclick = function () { ub.textContent = 'Je télécharge…'; N.updInstall(); }; return; }
@@ -395,9 +395,9 @@ function sendIt(p, x, net) {
   function old(x) { if (closed) return say("Pour envoyer un message, déverrouille ton téléphone et ouvre Nora."); say("Ton message pour " + p.from + " est prêt. Touche Envoyer.", function () { N.sms(p.key, x); idle(); }); }
 }
 // ---------- installer les mains et les messages, tout sur le téléphone ----------
-var modOpen = false, modErr = '', modGo = '';
+var modHands = false, modOpen = false, modErr = '', modGo = '';
 function modules() {
-  modOpen = true; show(true); var w = $('wiz'); w.textContent = '';
+  modOpen = true; modHands = N.handsOn(); show(true); var w = $('wiz'); w.textContent = '';
   var h1 = N.modHas('hands'), h2 = N.handsOn(), m1 = N.modHas('msgs'), m2 = N.notifOk(), s = !h1 ? 0 : !h2 ? 1 : !m1 ? 2 : !m2 ? 3 : 4, a = el('div', 'acts'), main, alt, altGo;
   var T = [['Installe mes mains', "Avec elles, j'appuie sur les boutons à ta place : envoyer un Snap, liker, défiler.\nJe vois l'écran seulement pour trouver le bouton que tu demandes. Jamais dans les banques, les paiements et les réglages.", 'Installer'],
     ['Active mes mains', 'Dans la page qui s\'ouvre : cherche « Nora Mains » (parfois dans « Applications installées » ou « Services installés »), touche-la, puis active-la.', "Ouvrir l'accessibilité"],
@@ -409,7 +409,7 @@ function modules() {
   if (modErr) modGo = ''; a.append(main);
   if (s === 1 || s === 3) { alt = el('button', 'link', "C'est grisé ou « paramètre restreint »"); alt.onclick = function () { say("Dans la page qui s'ouvre, touche les trois points en haut, puis Autoriser les paramètres restreints. Ensuite, reviens ici.", function () { N.modPage(s === 1 ? 'info-hands' : 'info-msgs'); }); }; a.append(alt); }
   if (s !== 4) { var l = el('button', 'later', s > 1 ? 'Non merci' : 'Plus tard'); l.onclick = done; a.append(l); }
-  w.append(a);
+  w.append(a); idle(); // elle continue d'écouter pendant l'installation
   function done() { modOpen = false; modErr = modGo = ''; MSG = N.hasMsgs(); show(false); top_(); hello(); idle(); }
 }
 // ---------- le téléphone ----------
