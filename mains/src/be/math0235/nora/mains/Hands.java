@@ -19,7 +19,7 @@ public class Hands extends AccessibilityService {
             if ("whatsapp".equals(t)) { whatsapp(d, 0); return; }
             if ("halt".equals(t)) { turn++; d.done(1); return; }
             if ("notifs".equals(t) || "quick".equals(t)) { d.done(performGlobalAction("quick".equals(t) ? GLOBAL_ACTION_QUICK_SETTINGS : GLOBAL_ACTION_NOTIFICATIONS) ? 1 : 2); return; }
-            if ("chat".equals(t)) { org.json.JSONObject o = new org.json.JSONObject(q); chat(d, o.getString("pkg"), o.getString("open"), o.getString("text"), 0, false); return; }
+            if ("chat".equals(t)) { org.json.JSONObject o = new org.json.JSONObject(q); chat(d, o.getString("pkg"), o.getString("open"), o.getString("text"), Safe.flat(o.optString("who")), 0, false); return; }
             if ("recents".equals(t)) { d.done(performGlobalAction(GLOBAL_ACTION_RECENTS) ? 1 : 2); return; }
             if ("lock".equals(t) || "shot".equals(t)) { d.done(Build.VERSION.SDK_INT >= 28 && performGlobalAction("lock".equals(t) ? 8 : 9) ? 1 : 2); return; }
             AccessibilityNodeInfo r = getRootInActiveWindow(); if (r == null) { d.done(2); return; }
@@ -64,21 +64,26 @@ public class Hands extends AccessibilityService {
     static final Set<String> CHATS = new HashSet<String>(Arrays.asList("com.snapchat.android", "com.instagram.android", "com.facebook.orca", "com.zhiliaoapp.musically", "org.telegram.messenger", "com.discord"));
     static final int IME_ENTER = 16908372;   // accessibilityActionImeEnter, Android 11 et plus
     /** La conversation est ouverte par un lien avec le pseudo exact : touche « Message » si besoin, écrit, puis envoie. */
-    void chat(final Done d, final String pkg, final String open, final String text, final int n, final boolean opened) {
+    void chat(final Done d, final String pkg, final String open, final String text, final String who, final int n, final boolean opened) {
         if (!CHATS.contains(pkg)) { d.done(3); return; } boolean now = opened;
         try {
             AccessibilityNodeInfo r = getRootInActiveWindow();
             if (r != null && n > 1 && pkg.contentEquals(String.valueOf(r.getPackageName()))) {
-                final AccessibilityNodeInfo box = box(r);
+                // sans pseudo : on touche la personne dans la liste, et on n'écrit que si son nom est en haut de la conversation
+                if (!who.isEmpty() && !opened) {
+                    int[] many = {0}; AccessibilityNodeInfo p = named(r, who, many); if (many[0] > 1) { d.done(8); return; }
+                    if (p != null && click(p)) now = true; else if (n % 4 == 2) for (String o : open.split("\\|")) { AccessibilityNodeInfo b = exact(r, o); if (b != null && click(b)) break; }
+                }
+                final AccessibilityNodeInfo box = !who.isEmpty() && (!opened || named(r, who, new int[1]) == null) ? null : box(r);
                 if (box != null) {
                     Bundle b = new Bundle(); b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text); box.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
                     if (!box.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)) { d.done(2); return; }
                     h.postDelayed(new Runnable() { public void run() { push(d, pkg, text, 0); } }, 700); return;
                 }
-                if (!opened) for (String o : open.split("\\|")) { AccessibilityNodeInfo b = exact(r, o); if (b != null && click(b)) { now = true; break; } }
+                if (!opened && who.isEmpty()) for (String o : open.split("\\|")) { AccessibilityNodeInfo b = exact(r, o); if (b != null && click(b)) { now = true; break; } }
             }
         } catch (Exception e) {}
-        final boolean was = now; if (n > 18) { d.done(2); return; } h.postDelayed(new Runnable() { public void run() { chat(d, pkg, open, text, n + 1, was); } }, 600);
+        final boolean was = now; if (n > 18) { d.done(2); return; } h.postDelayed(new Runnable() { public void run() { chat(d, pkg, open, text, who, n + 1, was); } }, 600);
     }
     void push(final Done d, final String pkg, final String text, final int n) {
         try {
@@ -95,6 +100,14 @@ public class Hands extends AccessibilityService {
             if (n.isEditable() && n.isVisibleToUser() && !n.isPassword()) { String t = Safe.flat(n.getText()) + " " + Safe.flat(n.getContentDescription()) + " " + n.getViewIdResourceName(); if (!t.toLowerCase(Locale.ROOT).matches(".*(recherch|search|comment|legende|caption).*")) found = n; }
             for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = n.getChild(i); if (c != null) l.add(c); } }
         return found;
+    }
+    /** La personne : nom exact d'abord, sinon le seul nom qui commence pareil. many : combien de noms différents. */
+    static AccessibilityNodeInfo named(AccessibilityNodeInfo r, String who, int[] many) {
+        ArrayDeque<AccessibilityNodeInfo> l = new ArrayDeque<AccessibilityNodeInfo>(); l.add(r); int seen = 0; AccessibilityNodeInfo near = null; Set<String> names = new HashSet<String>();
+        while (!l.isEmpty() && seen++ < 4000) { AccessibilityNodeInfo n = l.poll();
+            if (n.isVisibleToUser() && !n.isEditable() && target(n) != null) { String t = Safe.flat(n.getText()); if (t.isEmpty()) t = ""; if (t.equals(who)) { many[0] = 1; return n; } if (t.length() < 40 && t.startsWith(who + " ")) { names.add(t); near = n; } }
+            for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = n.getChild(i); if (c != null) l.add(c); } }
+        many[0] = names.size(); return near;
     }
     static AccessibilityNodeInfo exact(AccessibilityNodeInfo r, String want) {
         ArrayDeque<AccessibilityNodeInfo> l = new ArrayDeque<AccessibilityNodeInfo>(); l.add(r); int seen = 0;

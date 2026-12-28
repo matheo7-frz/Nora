@@ -343,7 +343,7 @@ function noOne(n) { return people().length ? 'Je n\'ai pas le numéro de ' + (n 
 function netOf(to) { var i = to.search(/\s(?:que\s|qu['’]|:|,)/i), a = i < 0 ? to : to.slice(0, i), b = i < 0 ? '' : to.slice(i), m = NETRE.exec(a); if (!m) return { net: '', to: to }; var n = B.flat(m[1]).replace(/\s/g, ''); return { net: n === 'facebook' ? 'messenger' : n.replace(/^snapchat$/, 'snap').replace(/^instagram$/, 'insta'), to: (a.slice(0, m.index) + ' ' + a.slice(m.index + m[0].length) + b).trim() }; }
 function write(i) {
   if (i.auto || !i.to) return MSG ? reply(i) : sms(i.to);
-  var x = netOf(i.to); if (!/^(a|au)\s/.test(B.flat(x.to))) return MSG ? reply(i) : sms(i.to);
+  var x = netOf(i.to); if (x.net && !x.to) return question('À qui, sur ' + NETS[x.net] + ' ?', function (y) { write({ to: (/^(a|au)\s/.test(B.flat(y)) ? y : 'à ' + y) + ' sur ' + x.net }); }); if (!/^(a|au)\s/.test(B.flat(x.to))) return MSG ? reply(i) : sms(i.to);
   // une notification de cette personne est encore là : on répond directement dessus, dans n'importe quelle appli
   if (MSG) { var can = msgs(x.net).filter(function (m) { return m.canReply && (x.net || !/discord/i.test(m.app) || true); }), h = B.target(x.to, can); if (h.msg) return h.text ? confirm(h.msg, h.text) : question("Qu'est-ce que je lui dis ?", function (y) { confirm(h.msg, y); }); }
   sms(x.to, x.net);
@@ -353,19 +353,18 @@ function sms(to, net) {
   if (!net) { var x = netOf(to); net = x.net; to = x.to; }
   if (!/^(a|au)\s/.test(B.flat(to))) return say("Dis-moi à qui. Par exemple : envoie un message à maman.");
   var t = person(to), who = t.msg, text = t.text;
-  if (!who && net === 'discord') { var m = /^(?:à|a|au)\s+(.+?)(?:\s+(?:que\s+|qu['’]|:\s*)(.+))?$/i.exec(to); if (m) { who = { from: m[1], key: '', ids: {} }; text = m[2] || ''; } }
+  if (!who && net && net !== 'whatsapp') { var m = /^(?:à|a|au)\s+(.+?)(?:\s+(?:que\s+|qu['’]|:\s*)(.+))?$/i.exec(to); if (m) { who = { from: m[1], key: '', ids: {} }; text = m[2] || ''; } }
   if (!who) return say(noOne(t.named));
   function go(x) { x = x.charAt(0).toUpperCase() + x.slice(1); sendIt(who, x, net); }
   text ? go(text) : question("Qu'est-ce que je lui dis ?", go);
 }
 // ouvre la bonne conversation : seulement avec un pseudo exact, jamais au hasard
-var CHAT = { snap: ['com.snapchat.android', 'https://www.snapchat.com/add/', 'discuter|chat|envoyer un chat|message'], insta: ['com.instagram.android', 'https://ig.me/m/', 'contacter|message|envoyer un message|ecrire'], messenger: ['com.facebook.orca', 'https://m.me/', 'message|envoyer un message'], tiktok: ['com.zhiliaoapp.musically', 'https://www.tiktok.com/@', 'message|messages|envoyer un message'], telegram: ['org.telegram.messenger', 'https://t.me/', 'envoyer un message|message|send message'], discord: ['com.discord', 'https://discord.com/users/', 'message|envoyer un message'] };
+var CHAT = { snap: ['com.snapchat.android', 'https://www.snapchat.com/add/', 'discuter|chat|envoyer un chat|message', 'chat|chats|discussion|discussions|messages'], insta: ['com.instagram.android', 'https://ig.me/m/', 'contacter|message|envoyer un message|ecrire', 'messages|message|messagerie|direct|boite de reception'], messenger: ['com.facebook.orca', 'https://m.me/', 'message|envoyer un message', 'discussions|chats'], tiktok: ['com.zhiliaoapp.musically', 'https://www.tiktok.com/@', 'message|messages|envoyer un message', 'boite de reception|messages|inbox'], telegram: ['org.telegram.messenger', 'https://t.me/', 'envoyer un message|message|send message', 'discussions|chats'], discord: ['com.discord', 'https://discord.com/users/', 'message|envoyer un message', 'messages|messages prives'] };
 // demande toujours « j'envoie ? » avant, et n'envoie que sur un vrai oui
 function sendIt(p, x, net) {
   var closed = !front && (!N.canBg() || N.locked()), id = net && p.ids[net], viaPc = net === 'discord' && !!N.linkPc();
   if (net && !viaPc) {
-    if (net === 'discord' && !/^\d{17,20}$/.test(id || '')) return say("Pour écrire en premier sur Discord, il me faut ton PC allumé, avec Discord ouvert.");
-    if (net !== 'whatsapp' && !id) return say("Il me faut le pseudo " + NETS[net] + ' de ' + p.from + '. Ajoute-le à côté de son numéro, dans Nora sur ton PC.');
+    if (net === 'discord' && !/^\d{17,20}$/.test(id || '')) id = '';
     if (net === 'whatsapp' && p.key.length < 8) return say(noOne(p.from));
     if (!N.handsOk()) return say('Pour ' + NETS[net] + ', il me faut mes mains. Installe-les depuis Nora sur ton PC, page Messages.');
     if (closed || N.locked()) return say('Pour ' + NETS[net] + ", déverrouille ton téléphone. Par SMS, je peux l'envoyer écran verrouillé.");
@@ -384,7 +383,8 @@ function sendIt(p, x, net) {
     look('think', "J'envoie"); if (!net) return N.smsSend(p.key, x);
     if (viaPc) return pcDo('dm', JSON.stringify({ to: id && !/^\d+$/.test(id) ? id : p.from, text: x }));
     if (net === 'whatsapp') { var n = p.key.replace(/^\+/, '').replace(/^00/, '').replace(/^0/, '32'); if (!N.view('https://wa.me/' + n + '?text=' + encodeURIComponent(x), 'com.whatsapp')) return say("Je n'arrive pas à ouvrir WhatsApp."); return N.hands('whatsapp', ''); }
-    var c = CHAT[net]; if (!N.view(c[1] + encodeURIComponent(id), c[0])) return say("Je n'arrive pas à ouvrir " + NETS[net] + '.'); N.hands('chat', JSON.stringify({ pkg: c[0], open: c[2], text: x }));
+    var c = CHAT[net]; if (!id) { N.openApp(c[0]); return N.hands('chat', JSON.stringify({ pkg: c[0], open: c[3], who: p.from, text: x })); }
+    if (!N.view(c[1] + encodeURIComponent(id), c[0])) return say("Je n'arrive pas à ouvrir " + NETS[net] + '.'); N.hands('chat', JSON.stringify({ pkg: c[0], open: c[2], text: x }));
   }
   function old(x) { if (closed) return say("Pour envoyer un message, déverrouille ton téléphone et ouvre Nora."); say("Ton message pour " + p.from + " est prêt. Touche Envoyer.", function () { N.sms(p.key, x); idle(); }); }
 }
@@ -412,7 +412,7 @@ function handed(d) {
   if (d.code === 1 && d.t === 'lock') return idle();
   if (d.code === 1 && NAMES[d.t]) return say(NAMES[d.t]);
   if (d.code === 6) return say("C'était déjà fait.");
-  if (d.t === 'chat') return say(d.code === 1 ? "C'est envoyé." : d.code === 7 ? "Le message est écrit, mais je n'ai pas trouvé le bouton Envoyer. Touche-le." : d.code === 5 || d.code === 0 ? "Mes mains ne sont pas activées. Va dans Nora sur ton PC, page Messages." : "Je n'ai pas réussi à ouvrir la conversation. Je n'ai rien envoyé.");
+  if (d.t === 'chat') return say(d.code === 1 ? "C'est envoyé." : d.code === 7 ? "Le message est écrit, mais je n'ai pas trouvé le bouton Envoyer. Touche-le." : d.code === 8 ? "Il y a plusieurs personnes avec ce nom. Dis-moi son nom complet. Je n'ai rien envoyé." : d.code === 5 || d.code === 0 ? "Mes mains ne sont pas activées. Va dans Nora sur ton PC, page Messages." : "Je n'ai pas réussi à ouvrir la conversation. Je n'ai rien envoyé.");
   if (d.t === 'whatsapp') return say(d.code === 1 ? "C'est envoyé." : d.code === 2 ? "Le message est écrit dans WhatsApp, mais je n'ai pas trouvé le bouton Envoyer." : "Mes mains ne sont pas activées. Le message est prêt dans WhatsApp.");
   say(d.code === 1 ? "C'est fait." : d.code === 2 ? (d.t === 'press' ? "Je ne vois pas ce bouton à l'écran." : "Je n'y arrive pas ici.") : d.code === 3 ? "Ici, je n'appuie pas : c'est un endroit sensible." : "Mes mains ne sont pas activées. Va dans Nora sur ton PC, page Messages.");
 }

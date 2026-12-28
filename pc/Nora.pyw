@@ -468,7 +468,7 @@ def sysdo(a):
     if k == "settings" and v in PAGES: os.startfile("ms-settings:" + PAGES[v]); return "Voilà les réglages."
     if k == "volume":
         n = max(0, min(100, int(v or 0))); key(0xAE, 50); key(0xAF, round(n / 2)); return "Le son du PC est à %d pour cent." % (round(n / 2) * 2)
-    if k == "offin": subprocess.run(["shutdown", "/a"], creationflags=quiet, capture_output=True); n = max(1, min(1440, int(v or 0))); subprocess.Popen(["shutdown", "/s", "/t", str(n * 60)], creationflags=quiet); return "D'accord, ton PC s'éteint dans %d minutes. Dis annule l'extinction pour arrêter." % n
+    if k == "offin": subprocess.run(["shutdown", "/a"], creationflags=quiet, capture_output=True); n = max(1, min(1440, int(v or 0))); subprocess.run(["shutdown", "/s", "/t", str(n * 60)], creationflags=quiet, capture_output=True); return "D'accord, ton PC s'éteint dans %d minutes. Dis annule l'extinction pour arrêter." % n
     if k == "offcancel": return "C'est annulé." if subprocess.run(["shutdown", "/a"], creationflags=quiet, capture_output=True).returncode == 0 else "Aucune extinction n'était prévue."
     if k in ("extend", "clone"): subprocess.Popen(["displayswitch.exe", "/" + k], creationflags=quiet); return "C'est fait."
     if k == "screenoff": u.PostMessageW(ctypes.c_void_p(0xFFFF), 0x112, 0xF170, 2); return "J'éteins les écrans. Bouge la souris pour les rallumer."
