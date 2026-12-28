@@ -47,6 +47,13 @@
 
     // « ouvre-moi », « mets-nous » : on enlève le petit mot
     m = /^((?:ouvre|lance|mets|allume|cherche|demarre|ferme|trouve|affiche)\s+)(?:moi|nous)\s+/.exec(f); if (m) { t = t.slice(0, m[1].length) + t.slice(m[0].length); f = f.slice(0, m[1].length) + f.slice(m[0].length); }
+    // « fais-moi un serveur Discord gaming qui s'appelle NØX »
+    if ((m = /^(?:fais|fait|cree|creer|faire|construis|fabrique|prepare|monte|genere|je veux|j ai envie d)\s+(?:moi\s+|nous\s+)?(?:un\s+|le\s+|mon\s+)?(?:nouveau\s+)?(?:serveur|serveurs|server)\s+discord\b\s*(.*)$/.exec(f))) {
+      var sv = m[1] ? tail(1) : '', sf = flat(sv), nn = /(?:^|\s)(?:qui s appelle|appele|nomme|avec le nom|qui se nomme)\s+(.+)$/.exec(sf), th = sf, nom = '';
+      if (nn) { nom = clean(sv.slice(sf.length - nn[1].length)); th = sf.slice(0, nn.index); }
+      return { do: 'server', name: nom, theme: th.trim().replace(/^(?:pour|sur le theme|sur|de|du|d|type|style|genre)\s+/, '').trim() };
+    }
+    if (/^(?:c est bon |c est fait |voila )?(?:le |mon )?serveur (?:discord )?(?:est )?(?:cree|pret|fait)$/.test(f)) return { do: 'serverok' };
     // modes : « mets-moi en mode travail », « ajoute Spotify au mode travail »
     var KM = '(?:mode|position|session|ambiance|config|configuration|setup|espace|environnement)', mo = f.replace(/\s+(?:sur|depuis|dans)\s+(?:mon\s+|le\s+|l\s+)?(?:pc|p c|ordi|ordinateur)$/, '');
     if ((m = new RegExp('^(ajoute|rajoute|mets|enleve|retire|supprime)\\s+(.+?)\\s+(?:au|a la|a l|dans le|dans la|dans|du|de la|de l|de)\\s+(?:mon\\s+|ma\\s+)?' + KM + '\\s+(?:de\\s+|du\\s+|d\\s+)?(.+)$').exec(mo))) return { do: 'modeedit', add: !/^(enleve|retire|supprime)/.test(m[1]), item: clean(t.slice(f.indexOf(m[2], m[1].length), f.indexOf(m[2], m[1].length) + m[2].length)), name: clean(t.slice(mo.length - m[3].length, mo.length)) };
@@ -139,7 +146,7 @@
     return { do: 'ask', text: clean(raw) };
   }
   // « ouvre Snap et monte le son » -> deux ordres, seulement si chaque morceau est vraiment un ordre
-  var ALONE = { open: 1, torch: 1, volume: 1, play: 1, likes: 1, pc: 1, pccmd: 1, timer: 1, alarm: 1, time: 1, date: 1, battery: 1, weather: 1, find: 1, site: 1, mode: 1, ps: 1, stop: 1, next: 1, messages: 1, listadd: 1, coin: 1, joke: 1 };
+  var ALONE = { open: 1, torch: 1, volume: 1, play: 1, likes: 1, pc: 1, pccmd: 1, timer: 1, alarm: 1, time: 1, date: 1, battery: 1, weather: 1, find: 1, site: 1, mode: 1, ps: 1, server: 1, stop: 1, next: 1, messages: 1, listadd: 1, coin: 1, joke: 1 };
   function split(raw) {
     var one = understand(raw); if (one.do === 'reply' || one.do === 'find' || (one.do === 'timer' && one.label)) return [raw];
     var p = raw.split(/\s*(?:,\s*)?(?:\s(?:et puis|et après|et ensuite|puis|ensuite|et)\s)\s*/i).filter(Boolean); if (p.length < 2 || p.length > 5) return [raw];

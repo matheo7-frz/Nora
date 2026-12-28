@@ -26,6 +26,7 @@ Dis « **Dis Nora** », attends le petit son, puis parle.
 | Quel temps fait-il ? | Oui |
 | Ouvre Facebook, va sur Snap | Non |
 | Envoie un message à maman pour lui dire que j'arrive (SMS prêt, tu touches Envoyer) | Non |
+| Fais-moi un serveur Discord gaming qui s'appelle NØX | Oui |
 | Allume ma PlayStation (en mode repos) | Non, juste le wifi de la maison |
 | Mets-moi en mode travail (ouvre Claude, Discord… à régler sur le PC, page Modes) | Non |
 | N'importe quelle question | Oui (Gemini ou Claude) |

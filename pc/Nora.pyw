@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Nora pour PC : réglages, lien chiffré avec le téléphone, commandes du PC. Fait par math_0235."""
-import ast, base64, ctypes, difflib, glob, hashlib, hmac, io, json, os, queue, re, secrets, shutil, socket, struct, subprocess, sys, threading, time, unicodedata, urllib.parse, urllib.request, webbrowser, zipfile
+import ast, base64, ctypes, difflib, glob, hashlib, hmac, io, json, os, queue, re, secrets, shutil, socket, struct, subprocess, sys, threading, time, unicodedata, urllib.error, urllib.parse, urllib.request, webbrowser, zipfile
 
-CODE, NAME = 24, "3.8"
+CODE, NAME = 25, "3.9"
 LOGO = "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"
 UPDATE = "https://raw.githubusercontent.com/matheo7-frz/Nora/main/dist/"
 DISCORD_ID = "1586851358617636917"
@@ -291,6 +291,8 @@ def act(c, a, how=""):
     if c == "site":
         if not re.match(r"https://[a-z0-9.-]+\.[a-z]{2,6}(/|$)", a): return "Cette adresse ne va pas."
         webbrowser.open(a); return "J'ouvre le site sur ton PC."
+    if c == "server": return server_start(a)
+    if c == "serverok": return server_go()
     if c == "close": return close_app(a)
     if c == "vol": key({"+": 0xAF, "-": 0xAE}.get(a, 0xAD), 1 if a == "0" else 5); return "C'est fait."
     if c == "media": key({"next": 0xB0, "prev": 0xB1}.get(a, 0xB3)); return "C'est fait."
@@ -592,6 +594,130 @@ def ps_pair(back, pin):
     except ValueError as e: say_(str(e), True)
     except Exception as e: say_("Ça n'a pas marché (%s)." % type(e).__name__, True)
 
+# ---------- « fais-moi un serveur Discord » : le bot Nora construit tout dans un serveur vide que tu viens de créer ----------
+BOTAPI = "https://discord.com/api/v10"; PERMS = sum(1 << b for b in (0, 1, 2, 4, 5, 6, 10, 11, 13, 14, 15, 16, 20, 21, 22, 23, 24, 28, 40))
+MEMB = sum(1 << b for b in (0, 6, 10, 11, 14, 15, 16, 20, 21)); MODO = MEMB | sum(1 << b for b in (1, 2, 13, 22, 23, 24, 40))
+sv = {"busy": False, "wish": {}}
+def bot(m, path, d=None, tok=None):
+    for _ in range(8):
+        q = urllib.request.Request(BOTAPI + path, json.dumps(d).encode() if d is not None else None, {"Authorization": "Bot " + (tok or cfg.get("bot", "")), "Content-Type": "application/json", "User-Agent": "DiscordBot (https://github.com/matheo7-frz/Nora, %s)" % NAME}, method=m)
+        try:
+            with urllib.request.urlopen(q, timeout=20) as f: b = f.read(); return json.loads(b) if b else {}
+        except urllib.error.HTTPError as e:
+            if e.code != 429: raise
+            try: w = float(json.loads(e.read()).get("retry_after", 2))
+            except ValueError: w = 2
+            if w > 90: raise ValueError("Discord me demande d'attendre %d minutes avant de continuer." % (w // 60 + 1))
+            time.sleep(w + .3)
+    raise ValueError("Discord est trop lent, réessaie plus tard.")
+def bot_save(t):
+    t = re.sub(r"\s", "", t)
+    if not t: return ev.put(("bot", ("Colle d'abord le jeton du bot.", True)))
+    try: me = bot("GET", "/oauth2/applications/@me", tok=t)
+    except Exception: return ev.put(("bot", ("Discord refuse ce jeton. Vérifie que tu as copié le jeton de la page « Bot », en entier.", True)))
+    cfg["bot"], cfg["botid"], cfg["botname"] = t, str(me["id"]), str(me.get("name", "Nora"))[:40]; save(); ev.put(("bot", ("Bot prêt : " + cfg["botname"], False)))
+STYLES = {
+    "stream": {"cats": [["📌 Infos", ["!règles", "!annonces", "!lives-et-vidéos"]], ["💬 Communauté", ["discussion", "présentations", "clips", "memes", "idées"]], ["🎮 Jeux", ["cherche-équipe", "captures"]], ["🔊 Vocal", ["#Salon général", "#Avec les viewers", "#Gaming 1", "#Gaming 2"]]], "roles": [["Streamer", "9b5cff"], ["VIP", "ffb84d"], ["Viewer", "5cc8ff"]]},
+    "jeu": {"cats": [["📌 Infos", ["!règles", "!annonces"]], ["💬 Général", ["discussion", "memes", "clips"]], ["🎮 Jeux", ["cherche-équipe", "fortnite", "gta", "minecraft", "autres-jeux"]], ["🔊 Vocal", ["#Salon général", "#Duo", "#Trio", "#Squad"]]], "roles": [["Légende", "ffb84d"], ["Joueur", "5cc8ff"]]},
+    "musique": {"cats": [["📌 Infos", ["!règles", "!annonces"]], ["🎧 Musique", ["discussion", "partage-de-sons", "découvertes", "festivals", "mes-créations"]], ["🔊 Vocal", ["#Écoute ensemble", "#Studio", "#Discussion"]]], "roles": [["DJ", "ff4d8d"], ["Mélomane", "9b5cff"]]},
+    "amis": {"cats": [["📌 Infos", ["!règles", "!sorties"]], ["💬 Entre nous", ["discussion", "photos", "memes", "films-et-séries"]], ["🔊 Vocal", ["#Salon", "#Gaming", "#Film du soir"]]], "roles": [["Pote", "5cc8ff"]]},
+}
+def style(th):
+    t = " " + unicodedata.normalize("NFD", th.lower()).encode("ascii", "ignore").decode()
+    if re.search(r"\b(ami|pote|famill|prive)", t): return STYLES["amis"]
+    if re.search(r"\b(musi|hardcore|techno|rap\b|dj\b)", t): return STYLES["musique"]
+    if re.search(r"\b(jeu|jou|gam|fortnite|gta|minecraft|warzone)", t): return STYLES["jeu"]
+    return STYLES["stream"]
+def plan_ok(p, th):
+    """On ne garde que des noms propres : l'IA ne choisit jamais les permissions."""
+    base = style(th)
+    try:
+        cats = [[str(c[0]).strip()[:60], [str(x).strip()[:60] for x in c[1] if str(x).strip(" !#")][:10]] for c in p["cats"] if str(c[0]).strip()][:8]
+        roles = [[str(r[0]).strip()[:40], str(r[1]).strip("# ").lower()] for r in p["roles"] if str(r[0]).strip()][:8]
+        roles = [[n, c if re.fullmatch("[0-9a-f]{6}", c) else "9b5cff"] for n, c in roles if flat(n) not in ("moderateur", "fondateur", "admin", "administrateur")]
+        if len([1 for c in cats if c[1]]) < 2: raise ValueError
+        return {"cats": cats, "roles": roles, "rules": [str(x).strip()[:300] for x in p.get("rules") or []][:10], "hello": str(p.get("hello") or "")[:600]}
+    except (KeyError, IndexError, TypeError, ValueError): return dict(base, rules=[], hello="")
+def plan(th, name):
+    k = cfg["set"].get("geminiKey", "")
+    if not k or not (th or name): return plan_ok({}, th)
+    ask = "Prépare un serveur Discord en français. Thème : %s. Nom : %s. Réponds en JSON : {\"cats\":[[\"emoji Nom de catégorie\",[\"!salon-lecture-seule\",\"salon-texte\",\"#Salon vocal\"]]],\"roles\":[[\"Nom\",\"couleur hexadécimale\"]],\"rules\":[\"règle\"],\"hello\":\"message de bienvenue\"}. Un ! devant = tout le monde lit mais n'écrit pas, un # devant = vocal. 4 à 6 catégories, 14 à 24 salons en tout, 3 à 6 rôles sans pouvoir, 6 règles courtes. La première catégorie contient !règles et !annonces. Pas de salon pour l'équipe, je l'ajoute." % (th or "au choix", name or "au choix")
+    for md in ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite"):
+        try:
+            q = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % md, json.dumps({"contents": [{"parts": [{"text": ask}]}], "generationConfig": {"responseMimeType": "application/json"}}).encode(), {"Content-Type": "application/json", "x-goog-api-key": k})
+            with urllib.request.urlopen(q, timeout=40) as f: return plan_ok(json.loads(json.loads(f.read())["candidates"][0]["content"]["parts"][0]["text"]), th)
+        except Exception: pass
+    return plan_ok({}, th)
+def build(gid, wish):
+    g = bot("GET", "/guilds/%s" % gid); old = bot("GET", "/guilds/%s/channels" % gid)
+    # sécurité : seulement un serveur tout neuf, jamais un serveur où il y a déjà du monde ou des salons
+    if time.time() - ((int(gid) >> 22) / 1000 + 1420070400) > 86400 or len(old) > 6: raise ValueError("Ce serveur n'est pas tout neuf, alors je n'y touche pas. Crée un serveur vide et réessaie.")
+    say_ = lambda t: ev.put(("bot", (t, False)))
+    say_("J'imagine ton serveur…"); p = plan(wish.get("theme", ""), wish.get("name", ""))
+    if wish.get("name"): bot("PATCH", "/guilds/%s" % gid, {"name": wish["name"][:90]})
+    say_("Je crée les rôles…"); every = str(gid); mine = cfg["botid"]
+    bot("PATCH", "/guilds/%s/roles/%s" % (gid, every), {"permissions": str(MEMB)})
+    # du plus bas au plus haut : un nouveau rôle se place tout en bas, donc on commence par le plus haut
+    boss = bot("POST", "/guilds/%s/roles" % gid, {"name": "Fondateur", "color": 0xffb84d, "hoist": True, "permissions": str(MODO)})["id"]
+    mod = bot("POST", "/guilds/%s/roles" % gid, {"name": "Modérateur", "color": 0x4ade80, "hoist": True, "permissions": str(MODO)})["id"]
+    for n, c in p["roles"]: bot("POST", "/guilds/%s/roles" % gid, {"name": n, "color": int(c, 16), "hoist": True, "permissions": "0"})
+    try: bot("PUT", "/guilds/%s/members/%s/roles/%s" % (gid, g["owner_id"], boss))
+    except urllib.error.HTTPError: pass
+    look, talk_, join = 1 << 10, 1 << 11, 1 << 20
+    read = [{"id": every, "type": 0, "allow": "0", "deny": str(talk_)}] + [{"id": r, "type": 0, "allow": str(talk_), "deny": "0"} for r in (boss, mod)] + [{"id": mine, "type": 1, "allow": str(talk_), "deny": "0"}]
+    team = [{"id": every, "type": 0, "allow": "0", "deny": str(look | join)}] + [{"id": r, "type": 0, "allow": str(look | join), "deny": "0"} for r in (boss, mod)] + [{"id": mine, "type": 1, "allow": str(look | join), "deny": "0"}]
+    free = {0: [c for c in old if c["type"] == 0], 2: [c for c in old if c["type"] == 2]}; total = 0; rules = first = None
+    cats = [(c, l, []) for c, l in p["cats"]] + [("🛡️ Équipe", ["discussion-équipe", "#Vocal équipe"], team)]
+    for c, l, ow in cats:
+        say_("Je crée « %s »…" % c); cid = bot("POST", "/guilds/%s/channels" % gid, {"name": c, "type": 4, "permission_overwrites": ow})["id"]
+        for x in l:
+            kind = 2 if x[0] == "#" else 0; ro = x[0] == "!"; body = {"name": x.lstrip("!# "), "parent_id": cid, "permission_overwrites": ow or (read if ro else [])}
+            # les deux salons de départ sont réutilisés, rien n'est supprimé
+            if free[kind] and not ow and not ro: ch = bot("PATCH", "/channels/%s" % free[kind].pop(0)["id"], body)
+            else: ch = bot("POST", "/guilds/%s/channels" % gid, dict(body, type=kind))
+            total += 1
+            if kind == 0 and ro and "gle" in x and not rules: rules = ch["id"]
+            if kind == 0 and not ro and not ow and not first: first = ch["id"]
+    for c in old:   # les catégories de départ, maintenant vides
+        if c["type"] == 4:
+            try: bot("DELETE", "/channels/%s" % c["id"])
+            except urllib.error.HTTPError: pass
+    no = {"parse": []}; rl = p["rules"] or ["Respecte tout le monde.", "Pas d'insultes, de racisme ni de harcèlement.", "Pas de pub sans accord.", "Pas de spam.", "Mets chaque message dans le bon salon.", "Écoute les modérateurs."]
+    if rules: bot("POST", "/channels/%s/messages" % rules, {"embeds": [{"title": "Règles du serveur", "description": "\n".join("**%d.** %s" % (i + 1, t) for i, t in enumerate(rl)), "color": 0x9b5cff}], "allowed_mentions": no})
+    if first:
+        bot("POST", "/channels/%s/messages" % first, {"content": p["hello"] or "Bienvenue sur le serveur ! Passe lire les règles, puis viens dire bonjour ici.", "allowed_mentions": no})
+        bot("PATCH", "/guilds/%s" % gid, {"system_channel_id": first})
+    return "Ton serveur Discord est prêt : %d salons et %d rôles." % (total, len(p["roles"]) + 2)
+def server_start(a=""):
+    try: w = json.loads(a) if a else {}
+    except ValueError: w = {}
+    ev.put(("show", None)); ev.put(("page", "Discord"))
+    if not cfg.get("bot"): return "Il me faut d'abord un bot Discord. Regarde sur ton PC, page Discord, on le fait une seule fois."
+    if sv["busy"]: return "Je suis déjà en train de faire un serveur."
+    sv["wish"] = {k: str(w.get(k) or "")[:90] for k in ("name", "theme")}; ev.put(("wish", sv["wish"])); webbrowser.open("https://discord.com/channels/@me")
+    return "Je t'ouvre Discord sur le PC. Crée un serveur vide avec le bouton plus, puis dis-moi : le serveur est créé."
+def server_go():
+    """Ouvre l'invitation, attend que le bot entre dans un nouveau serveur, puis construit."""
+    if not cfg.get("bot"): return "Il me faut d'abord un bot Discord. Regarde sur ton PC, page Discord."
+    if sv["busy"]: return "Je suis déjà en train de faire un serveur."
+    sv["busy"] = True; wish = dict(sv["wish"])
+    def run():
+        t, bad = "", False
+        try:
+            seen = {g["id"] for g in bot("GET", "/users/@me/guilds")}
+            webbrowser.open("https://discord.com/oauth2/authorize?" + urllib.parse.urlencode({"client_id": cfg["botid"], "scope": "bot", "permissions": str(PERMS)}))
+            ev.put(("bot", ("Dans la page Discord : choisis ton nouveau serveur, puis Autoriser. J'attends…", False))); end = time.time() + 300; new = None
+            while not new and time.time() < end: time.sleep(4); new = next((g["id"] for g in bot("GET", "/users/@me/guilds") if g["id"] not in seen), None)
+            if not new: raise ValueError("Je n'ai pas été invitée dans un serveur. Recommence quand tu veux.")
+            t = build(new, wish); sv["wish"] = {}; webbrowser.open("https://discord.com/channels/" + new)
+        except ValueError as e: t, bad = str(e), True
+        except urllib.error.HTTPError as e: t, bad = ("Discord a refusé une étape (erreur %d)." % e.code) + (" Le jeton du bot n'est plus bon." if e.code == 401 else ""), True
+        except Exception as e: t, bad = "Ça n'a pas marché (%s)." % type(e).__name__, True
+        finally: sv["busy"] = False
+        ev.put(("bot", (t, bad))); tell({"t": "done", "text": t})
+    threading.Thread(target=run, daemon=True).start()
+    return "Choisis ton nouveau serveur dans la page Discord et touche Autoriser. Je fais tout le reste."
+
 # ---------- réveil du PC par le réseau : réglages de Windows (demande l'autorisation administrateur) ----------
 WOL = r"""$m='@MAC@';$o='@OUT@';$a=Get-NetAdapter -Physical|Where-Object{$_.MacAddress -eq $m}|Select-Object -First 1
 if(-not $a){'nocard'|Set-Content $o;exit}
@@ -714,9 +840,9 @@ def main():
     def tab(n):
         for k in pages: tabs[k].config(fg=AMB if k == n else DIM, font=F(11, "bold" if k == n else "normal"))
         pages[n].tkraise()
-    for n in ("Parler", "Réglages", "Applis", "Modes", "Allumer", "Messages", "Droits"):
+    for n in ("Parler", "Réglages", "Applis", "Modes", "Allumer", "Discord", "Messages", "Droits"):
         pages[n] = tk.Frame(body, bg=BG); pages[n].grid(row=0, column=0, sticky="nsew")
-        tabs[n] = tk.Button(bar, text=n, command=lambda n=n: tab(n), bg=BG, activebackground=BG, activeforeground=AMB, relief="flat", bd=0, cursor="hand2", highlightthickness=0); tabs[n].pack(side="left", padx=(0, px(8)), pady=px(4))
+        tabs[n] = tk.Button(bar, text=n, command=lambda n=n: tab(n), bg=BG, activebackground=BG, activeforeground=AMB, relief="flat", bd=0, cursor="hand2", highlightthickness=0); tabs[n].pack(side="left", padx=(0, px(2)), pady=px(4))
     talk = pages["Parler"]; tk.Label(talk, text="Écris ce que tu dirais à Nora. C'est ton téléphone qui le fait.", font=F(10), bg=BG, fg=DIM).pack(anchor="w", padx=px(24), pady=(px(12), px(6)))
     tr = tk.Frame(talk, bg=BG); tr.pack(fill="x", padx=px(24)); ask = entry(tr); ask.pack(side="left", fill="x", expand=True, ipady=px(6))
     out = tk.Text(talk, height=11, width=20, font=F(11), bg=CARD, fg=INK, relief="flat", wrap="word", padx=px(14), pady=px(10), highlightthickness=0, state="disabled"); out.tag_config("moi", foreground=DIM); out.tag_config("nora", foreground=INK)
@@ -773,6 +899,19 @@ def main():
     bl = tk.Label(on, text="Prépare Windows à se réveiller quand Nora l'appelle. Ça active le réveil par le réseau sur ta carte et désactive le démarrage rapide de Windows. Le BIOS n'est pas touché.", font=F(10), bg=BG, fg=DIM, wraplength=px(500), justify="left"); bl.pack(anchor="w", padx=px(24), pady=px(4))
     button(on, "Préparer le réveil du PC", lambda: WIN and threading.Thread(target=wol_setup, daemon=True).start(), True).pack(anchor="w", padx=px(24))
     hint(on, "Certains PC refusent de s'allumer quand ils sont complètement éteints. Dans ce cas, dis « mets mon PC en veille » au lieu de l'éteindre.", 6)
+    dc = pages["Discord"]; tk.Label(dc, text="Créer un serveur Discord", font=F(12, "bold"), bg=BG, fg=INK).pack(anchor="w", padx=px(24), pady=(px(12), 0))
+    bsl = tk.Label(dc, text="Bot prêt : " + cfg.get("botname", "Nora") if cfg.get("bot") else "Pas encore de bot. À faire une seule fois, en bas de la page.", font=F(10), bg=BG, fg=MINT if cfg.get("bot") else DIM, wraplength=px(500), justify="left"); bsl.pack(anchor="w", padx=px(24), pady=px(4))
+    df = tk.Frame(dc, bg=BG); df.pack(anchor="w", padx=px(24)); wn = entry(df, 26); wt = entry(df, 26)
+    for i, (t, w) in enumerate((("Nom du serveur", wn), ("Thème", wt))): tk.Label(df, text=t, font=F(10), bg=BG, fg=INK).grid(row=i, column=0, sticky="w", pady=px(4), padx=(0, px(12))); w.grid(row=i, column=1, sticky="w", ipady=px(3))
+    db = tk.Frame(dc, bg=BG); db.pack(anchor="w", padx=px(24), pady=(px(8), 0))
+    def sv_go(): sv["wish"] = {"name": wn.get().strip()[:90], "theme": wt.get().strip()[:90]}; t = server_go(); bsl.config(text=t, fg=RED if not cfg.get("bot") else MINT)
+    button(db, "1. Ouvrir Discord", lambda: webbrowser.open("https://discord.com/channels/@me")).pack(side="left", padx=(0, px(8))); button(db, "2. Serveur vide créé : construis-le", sv_go, True).pack(side="left")
+    hint(dc, "Dans Discord : bouton +, « Créer le mien », puis Créer. Ensuite clique sur 2, choisis ce serveur et touche Autoriser. Nora fait les salons, les rôles, les permissions et les règles. Elle ne touche jamais à un ancien serveur.", 6)
+    tk.Label(dc, text="Le bot (une seule fois)", font=F(12, "bold"), bg=BG, fg=INK).pack(anchor="w", padx=px(24), pady=(px(14), 0))
+    dk = tk.Frame(dc, bg=BG); dk.pack(anchor="w", padx=px(24), pady=px(6)); bt = entry(dk, 26, "•"); bt.pack(side="left", ipady=px(4), padx=(0, px(8)))
+    def bt_ok(): threading.Thread(target=bot_save, args=(bt.get(),), daemon=True).start(); bt.delete(0, "end")
+    button(dk, "Enregistrer", bt_ok, True).pack(side="left", padx=(0, px(8))); button(dk, "Ouvrir la page du bot", lambda: webbrowser.open("https://discord.com/developers/applications/%s/bot" % DISCORD_ID)).pack(side="left")
+    hint(dc, "Sur cette page, touche « Réinitialiser le jeton », copie-le et colle-le ici. Il reste chiffré sur ce PC. Ne le montre à personne, même pas en photo.", 4)
     ms = pages["Messages"]; mst = tk.Label(ms, text="Module pas encore installé", font=F(12, "bold"), bg=BG, fg=INK); mst.pack(anchor="w", padx=px(24), pady=(px(12), 0))
     hint(ms, "Pour lire tes messages et annoncer tes appels, il faut un module installé par câble. Sur le téléphone : Paramètres, À propos, touche 7 fois « Numéro de build » (ou « Version »), puis active « Débogage USB » dans les options pour les développeurs. Branche le câble, puis clique.", 4)
     cb = tk.Label(ms, text="Ça autorise Nora à : lire les notifications, ouvrir une appli quand elle n'est pas à l'écran, et rester active en veille.", font=F(10), bg=BG, fg=DIM, wraplength=px(500), justify="left"); cb.pack(anchor="w", padx=px(24), pady=(0, px(6)))
@@ -894,6 +1033,9 @@ def main():
                 elif k == "cable": cb.config(text=d[0], fg=RED if d[1] else AMB)
                 elif k == "miss" and flat(d) not in flat(al.get("1.0", "end")): al.insert("end", ("" if al.get("1.0", "end").strip() == "" else "\n") + d + " = "); say("Je n'ai pas reconnu « %s ». Va dans Applis et écris le vrai nom après le signe =." % d)
                 elif k == "ps": psl.config(text=d[0], fg=RED if d[1] else MINT)
+                elif k == "page": tab(d)
+                elif k == "wish": wn.delete(0, "end"); wn.insert(0, d["name"]); wt.delete(0, "end"); wt.insert(0, d["theme"])
+                elif k == "bot": bsl.config(text=d[0], fg=RED if d[1] else MINT)
                 elif k == "boot": bl.config(text=d[0], fg=RED if d[1] else AMB)
                 elif k == "note": say(d)
                 elif k == "bad": say(d, RED)
@@ -901,7 +1043,7 @@ def main():
                 elif k == "restart": subprocess.Popen([sys.executable, os.path.abspath(__file__), "--again", "--updated"]); keep.close(); os._exit(0)
                 elif k == "cmd":
                     c = d.get("c")
-                    if c in ("open", "close", "vol", "media", "find", "site", "scene"): threading.Thread(target=lambda c=c, a=str(d.get("a", ""))[:2000], w=d.get("how", ""): (lambda t: tell({"t": "done", "text": t, "nf": bool(w) and t.startswith("Je ne trouve pas")}))(act(c, a, w)), daemon=True).start()
+                    if c in ("open", "close", "vol", "media", "find", "site", "scene", "server", "serverok"): threading.Thread(target=lambda c=c, a=str(d.get("a", ""))[:2000], w=d.get("how", ""): (lambda t: tell({"t": "done", "text": t, "nf": bool(w) and t.startswith("Je ne trouve pas")}))(act(c, a, w)), daemon=True).start()
                     elif c == "lock": tell({"t": "done", "text": "Ton PC est verrouillé."}); power("lock")
                     elif c in ("off", "restart", "sleep"): tell({"t": "done", "text": "D'accord, dans dix secondes. Tu peux annuler sur l'écran."}); countdown(c)
         except queue.Empty: pass
